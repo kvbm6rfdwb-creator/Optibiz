@@ -24,87 +24,66 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   }
 }
 
-export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function PUT(request: NextRequest, { params }: { params: { id: string } }) {
+  const session = await auth();
+  if (!session?.user?.company_id) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+
+  const { id } = params;
+  const body = await request.json();
+
   try {
-    const { id } = await params;
-    console.log("Invoice PUT body:", JSON.stringify(await request.clone().json(), null, 2));
-    const session = await auth();
-    if (!session?.user?.companyId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const updateData: Record<string, unknown> = {};
 
-    const existing = await prisma.invoice.findFirst({
-      where: { id, company_id: session.user.companyId },
-    });
-    if (!existing) return NextResponse.json({ error: "Invoice not found" }, { status: 404 });
-
-    const body = await request.json();
-
-    // Build update data only with fields explicitly provided
-    const updateData: any = {};
-
-    if (body.broj_racuna !== undefined) updateData.broj_racuna = body.broj_racuna;
-    if (body.datum_izdavanja !== undefined) updateData.datum_izdavanja = new Date(body.datum_izdavanja);
-    if (body.datum_dospijeca !== undefined) updateData.datum_dospijeca = new Date(body.datum_dospijeca);
     if (body.status !== undefined) updateData.status = body.status;
     if (body.napomena !== undefined) updateData.napomena = body.napomena;
+    if (body.datum_dospijeca !== undefined) updateData.datum_dospijeca = new Date(body.datum_dospijeca);
+    if (body.datum_izdavanja !== undefined) updateData.datum_izdavanja = new Date(body.datum_izdavanja);
+    if (body.klijent_id !== undefined) updateData.klijent_id = body.klijent_id;
 
-    // Only recalculate totals when stavke is explicitly changed
-    if (body.stavke !== undefined) {
+    if (body.stavke !== undefined && Array.isArray(body.stavke) && body.stavke.length > 0) {
       updateData.stavke = body.stavke;
-      const subtotal = body.stavke.reduce((sum: number, item: any) => sum + (parseFloat(item.ukupno) || 0), 0);
-      const vatTotal = body.stavke.reduce((sum: number, item: any) => sum + (parseFloat(item.pdv_iznos) || 0), 0);
+      const subtotal = body.stavke.reduce((sum: number, item: any) => sum + Number(item.ukupno || 0), 0);
+      const vatTotal = body.stavke.reduce((sum: number, item: any) => sum + Number(item.pdv_iznos || 0), 0);
       updateData.ukupno_bez_pdv = subtotal;
       updateData.pdv_iznos = vatTotal;
       updateData.ukupno_s_pdv = subtotal + vatTotal;
     }
 
     const invoice = await prisma.invoice.update({
-      where: { id },
+      where: { id, company_id: session.user.company_id },
       data: updateData,
     });
 
-    console.log("Updated invoice:", JSON.stringify(invoice, null, 2));
-
-    // Send email if status changed to "sent"
-    if (body.status === "sent") {
+    // Send email if status changed to sent
+    if (body.status === 'sent') {
       try {
-        const [client, company] = await Promise.all([
-          prisma.client.findFirst({
-            where: { id: existing.klijent_id },
-            select: { ime: true, prezime: true, email: true },
-          }),
-          prisma.company.findFirst({
-            where: { id: session.user.companyId },
-            select: { name: true },
-          }),
-        ]);
-
-        if (client?.email) {
-          const dueDate = invoice.datum_dospijeca
-            ? new Date(invoice.datum_dospijeca).toLocaleDateString("hr-HR")
-            : "N/A";
-
+        const client = await prisma.client.findUnique({ where: { id: invoice.klijent_id } });
+        const company = await prisma.company.findUnique({ where: { id: session.user.company_id } });
+        if (client?.email && company) {
+          const { invoiceEmailHtml } = await import('@/lib/emails/invoiceEmail');
+          const { resend } = await import('@/lib/resend');
           await resend.emails.send({
-            from: "OptiBiz <onboarding@resend.dev>",
+            from: 'OptiBiz <onboarding@resend.dev>',
             to: client.email,
-            subject: `Nova faktura - #${invoice.broj_racuna}`,
+            subject: `Račun ${invoice.broj_racuna} - ${company.name}`,
             html: invoiceEmailHtml({
-              companyName: company?.name || "Optibiz",
+              companyName: company.name,
               clientName: `${client.ime} ${client.prezime}`,
               invoiceNumber: invoice.broj_racuna,
               amount: invoice.ukupno_s_pdv?.toString() ?? '0.00',
-              dueDate,
+              dueDate: invoice.datum_dospijeca ? new Date(invoice.datum_dospijeca).toLocaleDateString('hr-HR') : 'N/A',
             }),
           });
         }
       } catch (emailError) {
-        console.error("Failed to send invoice email:", emailError);
-        // Don't fail the API response if email fails
+        console.error('Failed to send invoice email:', emailError);
       }
     }
 
-    return NextResponse.json(invoice, { status: 200 });
+    return NextResponse.json(invoice);
   } catch (error) {
-    return NextResponse.json({ error: "Failed to update invoice" }, { status: 500 });
+    console.error('Invoice PUT error:', error);
+    return NextResponse.json({ error: 'Failed to update invoice' }, { status: 500 });
   }
 }
 
