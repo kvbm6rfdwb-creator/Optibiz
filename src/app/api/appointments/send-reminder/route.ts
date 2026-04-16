@@ -51,6 +51,13 @@ export async function POST(request: NextRequest) {
     const time = `${appointment.vrijeme_od} - ${appointment.vrijeme_do}`;
 
     // Send reminder email
+    if (!resend) {
+      return NextResponse.json(
+        { error: "Email service not configured" },
+        { status: 503 }
+      );
+    }
+
     await resend.emails.send({
       from: "OptiBiz <onboarding@resend.dev>",
       to: appointment.klijent.email,

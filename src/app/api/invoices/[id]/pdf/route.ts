@@ -1,9 +1,9 @@
 // src/app/api/invoices/[id]/pdf/route.ts
+export const runtime = 'nodejs';
+
 import { NextRequest, NextResponse } from 'next/server';
-import { renderToBuffer } from '@react-pdf/renderer';
 import { prisma } from '@/lib/prisma';
 import { auth } from '@/lib/auth';
-import { InvoicePDF } from '@/lib/pdf/InvoicePDF';
 
 export async function GET(
   request: NextRequest,
@@ -35,6 +35,10 @@ export async function GET(
 
     // Parse stavke from JSON
     const stavke = Array.isArray(invoice.stavke) ? invoice.stavke : [];
+
+    // Dynamically import @react-pdf/renderer to avoid bundling issues
+    const { renderToBuffer } = await import('@react-pdf/renderer');
+    const { InvoicePDF } = await import('@/lib/pdf/InvoicePDF');
 
     // Render PDF to buffer
     const pdfBuffer = await renderToBuffer(

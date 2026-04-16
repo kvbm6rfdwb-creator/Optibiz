@@ -61,18 +61,20 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
         if (client?.email && company) {
           const { invoiceEmailHtml } = await import('@/lib/emails/invoiceEmail');
           const { resend } = await import('@/lib/resend');
-          await resend.emails.send({
-            from: 'OptiBiz <onboarding@resend.dev>',
-            to: client.email,
-            subject: `Račun ${invoice.broj_racuna} - ${company.name}`,
-            html: invoiceEmailHtml({
-              companyName: company.name,
-              clientName: `${client.ime} ${client.prezime}`,
-              invoiceNumber: invoice.broj_racuna,
-              amount: invoice.ukupno_s_pdv?.toString() ?? '0.00',
-              dueDate: invoice.datum_dospijeca ? new Date(invoice.datum_dospijeca).toLocaleDateString('hr-HR') : 'N/A',
-            }),
-          });
+          if (resend) {
+            await resend.emails.send({
+              from: 'OptiBiz <onboarding@resend.dev>',
+              to: client.email,
+              subject: `Račun ${invoice.broj_racuna} - ${company.name}`,
+              html: invoiceEmailHtml({
+                companyName: company.name,
+                clientName: `${client.ime} ${client.prezime}`,
+                invoiceNumber: invoice.broj_racuna,
+                amount: invoice.ukupno_s_pdv?.toString() ?? '0.00',
+                dueDate: invoice.datum_dospijeca ? new Date(invoice.datum_dospijeca).toLocaleDateString('hr-HR') : 'N/A',
+              }),
+            });
+          }
         }
       } catch (emailError) {
         console.error('Failed to send invoice email:', emailError);

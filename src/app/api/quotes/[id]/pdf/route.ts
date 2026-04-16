@@ -1,9 +1,9 @@
 // src/app/api/quotes/[id]/pdf/route.ts
+export const runtime = 'nodejs';
+
 import { NextRequest, NextResponse } from 'next/server';
-import { renderToBuffer } from '@react-pdf/renderer';
 import { prisma } from '@/lib/prisma';
 import { auth } from '@/lib/auth';
-import { QuotePDF } from '@/lib/pdf/QuotePDF';
 
 export async function GET(
   request: NextRequest,
@@ -35,6 +35,10 @@ export async function GET(
 
     // Parse stavke from JSON
     const stavke = Array.isArray(quote.stavke) ? quote.stavke : [];
+
+    // Dynamically import @react-pdf/renderer to avoid bundling issues
+    const { renderToBuffer } = await import('@react-pdf/renderer');
+    const { QuotePDF } = await import('@/lib/pdf/QuotePDF');
 
     // Render PDF to buffer
     const pdfBuffer = await renderToBuffer(

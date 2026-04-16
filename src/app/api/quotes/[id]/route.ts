@@ -67,7 +67,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
           }),
         ]);
 
-        if (client?.email) {
+        if (client?.email && resend) {
           const amount = Number(quote.ukupno).toLocaleString("hr-HR", {
             style: "currency",
             currency: "HRK",
