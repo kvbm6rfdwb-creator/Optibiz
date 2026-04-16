@@ -109,138 +109,164 @@ export default async function ReportsPage() {
   const endOfLastMonth = new Date(now.getFullYear(), now.getMonth(), 0);
   const startOfYear = new Date(now.getFullYear(), 0, 1);
 
-  // Fetch all data in parallel
-  const [
-    // Revenue data
-    thisMonthRevenue,
-    lastMonthRevenue,
-    thisYearRevenue,
+  // Default values in case queries fail
+  let thisMonthRevenue: any = { _sum: { ukupno_s_pdv: null } };
+  let lastMonthRevenue: any = { _sum: { ukupno_s_pdv: null } };
+  let thisYearRevenue: any = { _sum: { ukupno_s_pdv: null } };
+  let invoiceStats: any[] = [];
+  let totalInvoices = 0;
+  let topClients: any[] = [];
+  let totalClients = 0;
+  let taskStats = [0, 0, 0];
+  let totalQuotes = 0;
+  let thisMonthCash: any = { _sum: { ukupno: null } };
+  let clientsDetails: any[] = [];
+  let chartData: { month: string; revenue: number }[] = [];
+  let hasError = false;
+  let errorMessage = '';
 
-    // Invoice statistics
-    invoiceStats,
-    totalInvoices,
-
-    // Client data
-    topClients,
-    totalClients,
-
-    // Task data
-    taskStats,
-
-    // Quote data
-    totalQuotes,
-
-    // Cash register data
-    thisMonthCash,
-  ] = await Promise.all([
-    // This month revenue (paid invoices)
-    prisma.invoice.aggregate({
-      where: {
-        company_id: companyId,
-        status: 'paid',
-        datum_izdavanja: { gte: startOfMonth, lte: endOfMonth },
-      },
-      _sum: { ukupno_s_pdv: true },
-    }),
-
-    // Last month revenue (paid invoices)
-    prisma.invoice.aggregate({
-      where: {
-        company_id: companyId,
-        status: 'paid',
-        datum_izdavanja: { gte: startOfLastMonth, lte: endOfLastMonth },
-      },
-      _sum: { ukupno_s_pdv: true },
-    }),
-
-    // This year revenue (paid invoices)
-    prisma.invoice.aggregate({
-      where: {
-        company_id: companyId,
-        status: 'paid',
-        datum_izdavanja: { gte: startOfYear },
-      },
-      _sum: { ukupno_s_pdv: true },
-    }),
-
-    // Invoice counts by status
-    prisma.invoice.groupBy({
-      by: ['status'],
-      where: { company_id: companyId },
-      _count: { id: true },
-    }),
-
-    // Total invoices count
-    prisma.invoice.count({ where: { company_id: companyId } }),
-
-    // Top 5 clients by total invoice value
-    prisma.invoice.groupBy({
-      by: ['klijent_id'],
-      where: { company_id: companyId },
-      _sum: { ukupno_s_pdv: true },
-      orderBy: { _sum: { ukupno_s_pdv: 'desc' } },
-      take: 5,
-    }),
-
-    // Total clients
-    prisma.client.count({ where: { company_id: companyId } }),
-
-    // Task statistics
-    Promise.all([
-      prisma.task.count({ where: { company_id: companyId } }),
-      prisma.task.count({ where: { company_id: companyId, kolona: 'done' } }),
-      prisma.task.count({
-        where: {
-          company_id: companyId,
-          rok: { lt: now },
-          kolona: { not: 'done' },
-        },
-      }),
-    ]),
-
-    // Total quotes
-    prisma.quote.count({ where: { company_id: companyId } }),
-
-    // This month cash register total
-    prisma.cashTransaction.aggregate({
-      where: {
-        company_id: companyId,
-        created_at: { gte: startOfMonth },
-      },
-      _sum: { ukupno: true },
-    }),
-  ]);
-
-  // Fetch client details for top clients
-  const topClientIds = topClients.map((c) => c.klijent_id);
-  const clientsDetails = await prisma.client.findMany({
-    where: { id: { in: topClientIds } },
-    select: { id: true, ime: true, prezime: true },
-  });
-
-  // Fetch monthly revenue for last 6 months (for chart)
-  const monthlyRevenueData = await Promise.all(
-    Array.from({ length: 6 }, (_, i) => {
-      const monthDate = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      const monthStart = new Date(monthDate.getFullYear(), monthDate.getMonth(), 1);
-      const monthEnd = new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 0);
-
-      return prisma.invoice.aggregate({
+  try {
+    // Fetch all data in parallel with individual error handling
+    const results = await Promise.allSettled([
+      // This month revenue (paid invoices)
+      prisma.invoice.aggregate({
         where: {
           company_id: companyId,
           status: 'paid',
-          datum_izdavanja: { gte: monthStart, lte: monthEnd },
+          datum_izdavanja: { gte: startOfMonth, lte: endOfMonth },
         },
         _sum: { ukupno_s_pdv: true },
-      }).then((result) => ({
-        month: getMonthName(monthDate),
-        revenue: Number(result._sum.ukupno_s_pdv || 0),
-      }));
-    })
-  );
+      }),
 
-  // Reverse to show oldest first
-  const chartData = monthlyRevenueData.reverse();
+      // Last month revenue (paid invoices)
+      prisma.invoice.aggregate({
+        where: {
+          company_id: companyId,
+          status: 'paid',
+          datum_izdavanja: { gte: startOfLastMonth, lte: endOfLastMonth },
+        },
+        _sum: { ukupno_s_pdv: true },
+      }),
+
+      // This year revenue (paid invoices)
+      prisma.invoice.aggregate({
+        where: {
+          company_id: companyId,
+          status: 'paid',
+          datum_izdavanja: { gte: startOfYear },
+        },
+        _sum: { ukupno_s_pdv: true },
+      }),
+
+      // Invoice counts by status
+      prisma.invoice.groupBy({
+        by: ['status'],
+        where: { company_id: companyId },
+        _count: { id: true },
+      }),
+
+      // Total invoices count
+      prisma.invoice.count({ where: { company_id: companyId } }),
+
+      // Top 5 clients by total invoice value
+      prisma.invoice.groupBy({
+        by: ['klijent_id'],
+        where: { company_id: companyId },
+        _sum: { ukupno_s_pdv: true },
+        orderBy: { _sum: { ukupno_s_pdv: 'desc' } },
+        take: 5,
+      }),
+
+      // Total clients
+      prisma.client.count({ where: { company_id: companyId } }),
+
+      // Task statistics
+      Promise.all([
+        prisma.task.count({ where: { company_id: companyId } }),
+        prisma.task.count({ where: { company_id: companyId, kolona: 'done' } }),
+        prisma.task.count({
+          where: {
+            company_id: companyId,
+            rok: { lt: now },
+            kolona: { not: 'done' },
+          },
+        }),
+      ]),
+
+      // Total quotes
+      prisma.quote.count({ where: { company_id: companyId } }),
+
+      // This month cash register total
+      prisma.cashTransaction.aggregate({
+        where: {
+          company_id: companyId,
+          created_at: { gte: startOfMonth },
+        },
+        _sum: { ukupno: true },
+      }),
+    ]);
+
+    // Extract successful results
+    if (results[0].status === 'fulfilled') thisMonthRevenue = results[0].value;
+    if (results[1].status === 'fulfilled') lastMonthRevenue = results[1].value;
+    if (results[2].status === 'fulfilled') thisYearRevenue = results[2].value;
+    if (results[3].status === 'fulfilled') invoiceStats = results[3].value;
+    if (results[4].status === 'fulfilled') totalInvoices = results[4].value;
+    if (results[5].status === 'fulfilled') topClients = results[5].value;
+    if (results[6].status === 'fulfilled') totalClients = results[6].value;
+    if (results[7].status === 'fulfilled') taskStats = results[7].value;
+    if (results[8].status === 'fulfilled') totalQuotes = results[8].value;
+    if (results[9].status === 'fulfilled') thisMonthCash = results[9].value;
+
+    // Check if any query failed
+    const failedQueries = results.filter(r => r.status === 'rejected');
+    if (failedQueries.length > 0) {
+      console.error('Some reports queries failed:', failedQueries);
+    }
+
+    // Fetch client details for top clients
+    const topClientIds = topClients.map((c) => c.klijent_id);
+    if (topClientIds.length > 0) {
+      try {
+        clientsDetails = await prisma.client.findMany({
+          where: { id: { in: topClientIds } },
+          select: { id: true, ime: true, prezime: true },
+        });
+      } catch (e) {
+        console.error('Failed to fetch client details:', e);
+      }
+    }
+
+    // Fetch monthly revenue for last 6 months (for chart)
+    try {
+      const monthlyRevenueData = await Promise.all(
+        Array.from({ length: 6 }, (_, i) => {
+          const monthDate = new Date(now.getFullYear(), now.getMonth() - i, 1);
+          const monthStart = new Date(monthDate.getFullYear(), monthDate.getMonth(), 1);
+          const monthEnd = new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 0);
+
+          return prisma.invoice.aggregate({
+            where: {
+              company_id: companyId,
+              status: 'paid',
+              datum_izdavanja: { gte: monthStart, lte: monthEnd },
+            },
+            _sum: { ukupno_s_pdv: true },
+          }).then((result) => ({
+            month: getMonthName(monthDate),
+            revenue: Number(result._sum.ukupno_s_pdv || 0),
+          }));
+        })
+      );
+      chartData = monthlyRevenueData.reverse();
+    } catch (e) {
+      console.error('Failed to fetch monthly revenue:', e);
+    }
+  } catch (error) {
+    console.error('Reports page error:', error);
+    hasError = true;
+    errorMessage = error instanceof Error ? error.message : 'Unknown error';
+  }
 
   // Calculate active tasks (total - done)
   const [totalTasks, completedTasks, overdueTasks] = taskStats;

@@ -241,9 +241,16 @@ function CalendarPage() {
 
   const [currentDate, setCurrentDate] = useState(new Date());
   const [view, setView] = useState<'week' | 'day'>('week');
-  const [isModalOpen, setIsModalOpen] = useState(() => searchParams.get('action') === 'new');
+  const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingAppointment, setEditingAppointment] = useState<Appointment | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+
+  // Check search params on mount (client-side only to avoid hydration mismatch)
+  useEffect(() => {
+    if (searchParams.get('action') === 'new') {
+      setIsModalOpen(true);
+    }
+  }, [searchParams]);
 
   // Fetch appointments and clients on mount
   useEffect(() => {
