@@ -43,28 +43,34 @@ const mapApiToInvoice = (apiInvoice: any): Invoice => ({
 
 // Map TypeScript Invoice to API format (Croatian field names)
 const mapInvoiceToApi = (input: InvoiceCreateInput | Partial<Invoice>) => {
-  const items = (input.items || []).map(item => ({
-    naziv: item.description,
-    kolicina: item.quantity,
-    cijena: item.unit_price,
-    pdv_stopa: item.vat_rate,
-    ukupno: item.quantity * item.unit_price,
-    pdv_iznos: (item.quantity * item.unit_price) * (item.vat_rate / 100),
-  }));
+  const result: any = {};
 
-  const subtotal = items.reduce((sum, item) => sum + item.ukupno, 0);
-  const vatTotal = items.reduce((sum, item) => sum + item.pdv_iznos, 0);
-  const total = subtotal + vatTotal;
+  // Only include stavke and recalculate totals when items are explicitly provided
+  if (input.items !== undefined) {
+    const items = input.items.map(item => ({
+      naziv: item.description,
+      kolicina: item.quantity,
+      cijena: item.unit_price,
+      pdv_stopa: item.vat_rate,
+      ukupno: item.quantity * item.unit_price,
+      pdv_iznos: (item.quantity * item.unit_price) * (item.vat_rate / 100),
+    }));
+
+    const subtotal = items.reduce((sum, item) => sum + item.ukupno, 0);
+    const vatTotal = items.reduce((sum, item) => sum + item.pdv_iznos, 0);
+    const total = subtotal + vatTotal;
+
+    result.stavke = items;
+    result.ukupno_bez_pdv = subtotal;
+    result.pdv_posto = 25;
+    result.pdv_iznos = vatTotal;
+    result.ukupno_s_pdv = total;
+  }
 
   // Always generate invoice number for new invoices
-  const result: any = {
-    stavke: items,
-    ukupno_bez_pdv: subtotal,
-    pdv_posto: 25,
-    pdv_iznos: vatTotal,
-    ukupno_s_pdv: total,
-    broj_racuna: ('invoice_number' in input && input.invoice_number) ? input.invoice_number : generateInvoiceNumber(),
-  };
+  if ('invoice_number' in input && input.invoice_number) {
+    result.broj_racuna = input.invoice_number;
+  }
 
   if (input.client_id) result.klijent_id = input.client_id;
   if (input.issue_date) result.datum_izdavanja = input.issue_date;
