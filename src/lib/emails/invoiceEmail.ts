@@ -56,7 +56,7 @@ export function invoiceEmailHtml({
                         </td>
                         <td align="right" style="padding-bottom: 12px;">
                           <span style="color: #777777; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px;">Iznos</span>
-                          <p style="margin: 4px 0 0 0; color: #01696f; font-size: 22px; font-weight: 700;">${amount}</p>
+                          <p style="margin: 4px 0 0 0; color: #01696f; font-size: 22px; font-weight: 700;">${amount} €</p>
                         </td>
                       </tr>
                       <tr>

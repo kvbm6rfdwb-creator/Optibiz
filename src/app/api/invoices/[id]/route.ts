@@ -67,10 +67,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
         ]);
 
         if (client?.email) {
-          const amount = Number(invoice.ukupno_s_pdv).toLocaleString("hr-HR", {
-            style: "currency",
-            currency: "HRK",
-          });
+          const amount = Number(invoice.ukupno_s_pdv).toFixed(2);
           const dueDate = invoice.datum_dospijeca
             ? new Date(invoice.datum_dospijeca).toLocaleDateString("hr-HR")
             : "N/A";
