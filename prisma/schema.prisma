@@ -87,6 +87,16 @@ model Company {
   transactions CashTransaction[]
   inventory    InventoryItem[]
 
+  // Hospitality & Hotel
+  tables             Table[]
+  kitchenOrders      KitchenOrder[]
+  rooms              Room[]
+  housekeepingTasks  HousekeepingTask[]
+
+  // Production & Quality
+  productionOrders   ProductionOrder[]
+  qualityChecks      QualityCheck[]
+
   @@map("companies")
 }
 
@@ -275,4 +285,122 @@ model InventoryItem {
   prodajna_cijena Decimal? @db.Decimal(10, 2)
 
   @@map("inventory_items")
+}
+
+// ===== HOSPITALITY: Tables & Kitchen =====
+
+model Table {
+  id         String   @id @default(cuid())
+  company_id String
+  company    Company  @relation(fields: [company_id], references: [id], onDelete: Cascade)
+
+  broj      Int
+  kapacitet Int
+  status    String   @default("slobodan")
+  napomena  String?
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  orders KitchenOrder[]
+
+  @@map("tables")
+}
+
+model KitchenOrder {
+  id         String   @id @default(cuid())
+  company_id String
+  company    Company  @relation(fields: [company_id], references: [id], onDelete: Cascade)
+
+  table_id   String?
+  table      Table?   @relation(fields: [table_id], references: [id], onDelete: SetNull)
+
+  stavke     Json
+  status     String   @default("novo")
+  napomena   String?
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  @@map("kitchen_orders")
+}
+
+// ===== HOTEL: Rooms & Housekeeping =====
+
+model Room {
+  id         String   @id @default(cuid())
+  company_id String
+  company    Company  @relation(fields: [company_id], references: [id], onDelete: Cascade)
+
+  broj           String
+  tip            String
+  kapacitet      Int
+  cijena_po_noci Float    @default(0)
+  status         String   @default("slobodna")
+  kat            Int?
+  napomena       String?
+  created_at     DateTime @default(now())
+  updated_at     DateTime @updatedAt
+
+  housekeeping HousekeepingTask[]
+
+  @@map("rooms")
+}
+
+model HousekeepingTask {
+  id         String   @id @default(cuid())
+  company_id String
+  company    Company  @relation(fields: [company_id], references: [id], onDelete: Cascade)
+
+  room_id    String
+  room       Room     @relation(fields: [room_id], references: [id], onDelete: Cascade)
+
+  tip        String
+  status     String   @default("na_cekanju")
+  prioritet  String   @default("normal")
+  dodijeljeno String?
+  napomena   String?
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  @@map("housekeeping_tasks")
+}
+
+// ===== PRODUCTION & QUALITY =====
+
+model ProductionOrder {
+  id         String   @id @default(cuid())
+  company_id String
+  company    Company  @relation(fields: [company_id], references: [id], onDelete: Cascade)
+
+  naziv          String
+  opis           String?
+  kolicina       Int
+  kolicina_gotova Int      @default(0)
+  status         String   @default("planirano")
+  prioritet      String   @default("normal")
+  rok            DateTime?
+  created_at     DateTime @default(now())
+  updated_at     DateTime @updatedAt
+
+  quality_checks QualityCheck[]
+
+  @@map("production_orders")
+}
+
+model QualityCheck {
+  id         String   @id @default(cuid())
+  company_id String
+  company    Company  @relation(fields: [company_id], references: [id], onDelete: Cascade)
+
+  production_order_id String?
+  production_order    ProductionOrder? @relation(fields: [production_order_id], references: [id], onDelete: SetNull)
+
+  naziv      String
+  opis       String?
+  status     String   @default("na_cekanju")
+  inspektor  String?
+  napomena   String?
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  @@map("quality_checks")
 }
