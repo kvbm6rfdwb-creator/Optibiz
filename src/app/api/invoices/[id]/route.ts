@@ -27,7 +27,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const session = await auth();
-  if (!session?.user?.company_id) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  console.log('[PUT /api/invoices] session:', JSON.stringify(session));
+  if (!session?.user?.companyId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const body = await request.json();
 
   try {
@@ -49,7 +50,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     }
 
     const invoice = await prisma.invoice.update({
-      where: { id, company_id: session.user.company_id },
+      where: { id, company_id: session.user.companyId },
       data: updateData,
     });
 
@@ -57,7 +58,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     if (body.status === 'sent') {
       try {
         const client = await prisma.client.findUnique({ where: { id: invoice.klijent_id } });
-        const company = await prisma.company.findUnique({ where: { id: session.user.company_id } });
+        const company = await prisma.company.findUnique({ where: { id: session.user.companyId } });
         if (client?.email && company) {
           const { invoiceEmailHtml } = await import('@/lib/emails/invoiceEmail');
           const { resend } = await import('@/lib/resend');
