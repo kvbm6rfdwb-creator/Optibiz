@@ -36,20 +36,29 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     if (!existing) return NextResponse.json({ error: "Invoice not found" }, { status: 404 });
 
     const body = await request.json();
+
+    // Build update data only with fields explicitly provided
+    const updateData: any = {};
+
+    if (body.broj_racuna !== undefined) updateData.broj_racuna = body.broj_racuna;
+    if (body.datum_izdavanja !== undefined) updateData.datum_izdavanja = new Date(body.datum_izdavanja);
+    if (body.datum_dospijeca !== undefined) updateData.datum_dospijeca = new Date(body.datum_dospijeca);
+    if (body.status !== undefined) updateData.status = body.status;
+    if (body.napomena !== undefined) updateData.napomena = body.napomena;
+
+    // Only recalculate totals when stavke is explicitly changed
+    if (body.stavke !== undefined) {
+      updateData.stavke = body.stavke;
+      const subtotal = body.stavke.reduce((sum: number, item: any) => sum + (parseFloat(item.ukupno) || 0), 0);
+      const vatTotal = body.stavke.reduce((sum: number, item: any) => sum + (parseFloat(item.pdv_iznos) || 0), 0);
+      updateData.ukupno_bez_pdv = subtotal;
+      updateData.pdv_iznos = vatTotal;
+      updateData.ukupno_s_pdv = subtotal + vatTotal;
+    }
+
     const invoice = await prisma.invoice.update({
       where: { id },
-      data: {
-        broj_racuna: body.broj_racuna ?? existing.broj_racuna,
-        datum_izdavanja: body.datum_izdavanja ? new Date(body.datum_izdavanja) : existing.datum_izdavanja,
-        datum_dospijeca: body.datum_dospijeca ? new Date(body.datum_dospijeca) : existing.datum_dospijeca,
-        stavke: body.stavke ?? existing.stavke,
-        ukupno_bez_pdv: body.ukupno_bez_pdv ?? existing.ukupno_bez_pdv,
-        pdv_posto: body.pdv_posto ?? existing.pdv_posto,
-        pdv_iznos: body.pdv_iznos ?? existing.pdv_iznos,
-        ukupno_s_pdv: body.ukupno_s_pdv ?? existing.ukupno_s_pdv,
-        status: body.status ?? existing.status,
-        napomena: body.napomena ?? existing.napomena,
-      },
+      data: updateData,
     });
 
     console.log("Updated invoice:", JSON.stringify(invoice, null, 2));
