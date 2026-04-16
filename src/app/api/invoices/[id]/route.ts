@@ -24,11 +24,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   }
 }
 
-export async function PUT(request: NextRequest, { params }: { params: { id: string } }) {
+export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
   const session = await auth();
   if (!session?.user?.company_id) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-
-  const { id } = params;
   const body = await request.json();
 
   try {
