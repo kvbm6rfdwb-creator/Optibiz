@@ -1,0 +1,721 @@
+// src/app/(dashboard)/racuni/page.tsx
+// Universal Core: Invoicing Module - Create, list, mark paid, PDF export
+
+'use client';
+
+import React, { useState, useMemo, useEffect } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { useInvoiceStore } from '@/store/useInvoiceStore';
+import { useClientStore } from '@/store/useClientStore';
+import { Invoice, InvoiceCreateInput, InvoiceItem, InvoiceStatus, Client } from '@/types';
+import {
+  Plus,
+  Search,
+  FileText,
+  Download,
+  CheckCircle,
+  XCircle,
+  Clock,
+  Send,
+  Trash2,
+  ChevronDown,
+  ChevronUp,
+  X,
+  User,
+  Calendar,
+  Euro,
+  AlertCircle,
+  Printer
+} from 'lucide-react';
+import { Card } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Skeleton, SkeletonTable } from '@/components/ui/skeleton';
+import { EmptyState } from '@/components/EmptyState';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { toast } from '@/components/Toaster';
+
+// Status badge component
+function StatusBadge({ status }: { status: InvoiceStatus }) {
+  const styles: Record<InvoiceStatus, string> = {
+    draft: 'bg-slate-100 text-slate-600',
+    sent: 'bg-blue-100 text-blue-700',
+    paid: 'bg-emerald-100 text-emerald-700',
+    overdue: 'bg-red-100 text-red-700',
+    cancelled: 'bg-gray-100 text-gray-500',
+  };
+
+  const labels: Record<InvoiceStatus, string> = {
+    draft: 'Nacrt',
+    sent: 'Poslano',
+    paid: 'Plaćeno',
+    overdue: 'Dospjelo',
+    cancelled: 'Otkazano',
+  };
+
+  const IconMap: Record<InvoiceStatus, typeof Clock> = {
+    draft: Clock,
+    sent: Send,
+    paid: CheckCircle,
+    overdue: AlertCircle,
+    cancelled: XCircle,
+  };
+
+  const Icon = IconMap[status];
+
+  return (
+    <span className={`inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-full ${styles[status]}`}>
+      <Icon size={12} />
+      {labels[status]}
+    </span>
+  );
+}
+
+// Invoice Item Form Component
+function InvoiceItemForm({
+  items,
+  onChange,
+}: {
+  items: Omit<InvoiceItem, 'id' | 'total' | 'vat_amount'>[];
+  onChange: (items: Omit<InvoiceItem, 'id' | 'total' | 'vat_amount'>[]) => void;
+}) {
+  const addItem = () => {
+    onChange([
+      ...items,
+      { description: '', quantity: 1, unit_price: 0, vat_rate: 25 },
+    ]);
+  };
+
+  const updateItem = (index: number, field: keyof InvoiceItem, value: any) => {
+    const newItems = [...items];
+    newItems[index] = { ...newItems[index], [field]: value };
+    onChange(newItems);
+  };
+
+  const removeItem = (index: number) => {
+    onChange(items.filter((_, i) => i !== index));
+  };
+
+  return (
+    <div className="space-y-3">
+      {items.map((item, index) => (
+        <div key={index} className="p-3 bg-slate-50 rounded-lg">
+          <div className="grid grid-cols-12 gap-2 items-end">
+            <div className="col-span-5">
+              <label className="block text-xs text-slate-500 mb-1">Opis</label>
+              <input
+                type="text"
+                value={item.description}
+                onChange={(e) => updateItem(index, 'description', e.target.value)}
+                className="w-full px-2 py-1.5 text-sm border border-slate-200 rounded"
+                placeholder="Opis usluge/proizvoda"
+              />
+            </div>
+            <div className="col-span-2">
+              <label className="block text-xs text-slate-500 mb-1">Količina</label>
+              <input
+                type="number"
+                min="1"
+                value={item.quantity}
+                onChange={(e) => updateItem(index, 'quantity', parseInt(e.target.value) || 1)}
+                className="w-full px-2 py-1.5 text-sm border border-slate-200 rounded text-center"
+              />
+            </div>
+            <div className="col-span-2">
+              <label className="block text-xs text-slate-500 mb-1">Cijena</label>
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                value={item.unit_price}
+                onChange={(e) => updateItem(index, 'unit_price', parseFloat(e.target.value) || 0)}
+                className="w-full px-2 py-1.5 text-sm border border-slate-200 rounded text-right"
+              />
+            </div>
+            <div className="col-span-2">
+              <label className="block text-xs text-slate-500 mb-1">PDV %</label>
+              <select
+                value={item.vat_rate}
+                onChange={(e) => updateItem(index, 'vat_rate', parseInt(e.target.value))}
+                className="w-full px-2 py-1.5 text-sm border border-slate-200 rounded"
+              >
+                <option value={0}>0%</option>
+                <option value={5}>5%</option>
+                <option value={13}>13%</option>
+                <option value={25}>25%</option>
+              </select>
+            </div>
+            <div className="col-span-1">
+              <button
+                type="button"
+                onClick={() => removeItem(index)}
+                className="p-1.5 text-red-500 hover:bg-red-50 rounded"
+              >
+                <Trash2 size={16} />
+              </button>
+            </div>
+          </div>
+          <div className="text-right text-sm text-slate-600 mt-1">
+            Iznos: €{((item.quantity * item.unit_price) * (1 + item.vat_rate / 100)).toFixed(2)}
+          </div>
+        </div>
+      ))}
+      <button
+        type="button"
+        onClick={addItem}
+        className="w-full py-2 border border-dashed border-slate-300 text-slate-500 rounded-lg hover:border-cyan-500 hover:text-cyan-600"
+      >
+        + Dodaj stavku
+      </button>
+    </div>
+  );
+}
+
+// Invoice Form Modal
+function InvoiceFormModal({
+  isOpen,
+  onClose,
+  onSubmit,
+  clients,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  onSubmit: (data: InvoiceCreateInput) => void;
+  clients: Client[];
+}) {
+  const [selectedClientId, setSelectedClientId] = useState('');
+  const [items, setItems] = useState<Omit<InvoiceItem, 'id' | 'total' | 'vat_amount'>[]>([
+    { description: '', quantity: 1, unit_price: 0, vat_rate: 25 },
+  ]);
+  const [issueDate, setIssueDate] = useState(new Date().toISOString().split('T')[0]);
+  const [dueDate, setDueDate] = useState(() => {
+    const date = new Date();
+    date.setDate(date.getDate() + 14);
+    return date.toISOString().split('T')[0];
+  });
+  const [notes, setNotes] = useState('');
+  const [terms, setTerms] = useState('Plaćanje u roku od 14 dana');
+
+  if (!isOpen) return null;
+
+  const calculateTotals = () => {
+    let subtotal = 0;
+    let vatTotal = 0;
+    items.forEach((item) => {
+      const itemTotal = item.quantity * item.unit_price;
+      const itemVat = itemTotal * (item.vat_rate / 100);
+      subtotal += itemTotal;
+      vatTotal += itemVat;
+    });
+    return { subtotal, vatTotal, total: subtotal + vatTotal };
+  };
+
+  const { subtotal, vatTotal, total } = calculateTotals();
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedClientId) return;
+
+    onSubmit({
+      client_id: selectedClientId,
+      items,
+      issue_date: issueDate,
+      due_date: dueDate,
+      notes,
+      terms,
+    });
+    onClose();
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+      <Card className="w-full max-w-3xl max-h-[90vh] overflow-y-auto">
+        <div className="p-6">
+          <div className="flex items-center justify-between mb-6">
+            <h2 className="text-xl font-bold text-slate-900">Novi račun</h2>
+            <button onClick={onClose} className="p-2 hover:bg-slate-100 rounded-lg">
+              <X size={20} />
+            </button>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {/* Client Selection */}
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1">
+                <User size={14} className="inline mr-1" />
+                Klijent *
+              </label>
+              <select
+                required
+                value={selectedClientId}
+                onChange={(e) => setSelectedClientId(e.target.value)}
+                className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500"
+              >
+                <option value="">Odaberite klijenta</option>
+                {clients.map((client) => (
+                  <option key={client.id} value={client.id}>
+                    {client.first_name} {client.last_name}
+                    {client.oib ? ` (OIB: ${client.oib})` : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Dates */}
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">
+                  <Calendar size={14} className="inline mr-1" />
+                  Datum izdavanja
+                </label>
+                <input
+                  type="date"
+                  required
+                  value={issueDate}
+                  onChange={(e) => setIssueDate(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">
+                  <Clock size={14} className="inline mr-1" />
+                  Rok plaćanja
+                </label>
+                <input
+                  type="date"
+                  required
+                  value={dueDate}
+                  onChange={(e) => setDueDate(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500"
+                />
+              </div>
+            </div>
+
+            {/* Items */}
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-2">Stavke računa</label>
+              <InvoiceItemForm items={items} onChange={setItems} />
+            </div>
+
+            {/* Totals */}
+            <div className="bg-slate-50 p-4 rounded-lg">
+              <div className="flex justify-between text-sm mb-1">
+                <span>Međuzbroj:</span>
+                <span>€{subtotal.toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between text-sm mb-2">
+                <span>PDV:</span>
+                <span>€{vatTotal.toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between text-lg font-bold border-t border-slate-200 pt-2">
+                <span>UKUPNO:</span>
+                <span className="text-cyan-600">€{total.toFixed(2)}</span>
+              </div>
+            </div>
+
+            {/* Notes */}
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1">Napomene</label>
+              <textarea
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500"
+                rows={2}
+                placeholder="Opcionalne napomene..."
+              />
+            </div>
+
+            {/* Terms */}
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1">Uvjeti plaćanja</label>
+              <input
+                type="text"
+                value={terms}
+                onChange={(e) => setTerms(e.target.value)}
+                className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500"
+                placeholder="Uvjeti plaćanja..."
+              />
+            </div>
+
+            {/* Actions */}
+            <div className="flex gap-3 pt-4">
+              <button
+                type="button"
+                onClick={onClose}
+                className="flex-1 px-4 py-2 border border-slate-200 text-slate-700 rounded-lg hover:bg-slate-50"
+              >
+                Odustani
+              </button>
+              <button
+                type="submit"
+                disabled={!selectedClientId || items.length === 0}
+                className="flex-1 px-4 py-2 bg-cyan-600 text-white rounded-lg hover:bg-cyan-700 disabled:bg-slate-300"
+              >
+                Kreiraj račun
+              </button>
+            </div>
+          </form>
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+// PDF Preview Modal
+function PDFPreviewModal({
+  isOpen,
+  onClose,
+  htmlContent,
+  invoiceNumber,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  htmlContent: string;
+  invoiceNumber: string;
+}) {
+  if (!isOpen) return null;
+
+  const handlePrint = () => {
+    const printWindow = window.open('', '_blank');
+    if (printWindow) {
+      printWindow.document.write(htmlContent);
+      printWindow.document.close();
+      printWindow.print();
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+      <Card className="w-full max-w-4xl max-h-[90vh] flex flex-col">
+        <div className="p-4 border-b border-slate-200 flex items-center justify-between">
+          <h3 className="font-semibold text-slate-900">Pregled računa {invoiceNumber}</h3>
+          <div className="flex gap-2">
+            <Button
+              onClick={handlePrint}
+              className="flex items-center gap-2 px-4 py-2 bg-cyan-600 text-white rounded-lg hover:bg-cyan-700"
+            >
+              <Printer size={18} />
+              Ispiši / PDF
+            </Button>
+            <Button onClick={onClose} className="p-2 hover:bg-slate-100 rounded-lg">
+              <X size={20} />
+            </Button>
+          </div>
+        </div>
+        <div className="flex-1 overflow-auto p-4 bg-slate-100">
+          <div
+            className="bg-white shadow-lg"
+            style={{ maxWidth: '800px', margin: '0 auto' }}
+            dangerouslySetInnerHTML={{ __html: htmlContent }}
+          />
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+// Main Invoice Page
+export default function InvoicesPage() {
+  const searchParams = useSearchParams();
+  const { invoices, fetchInvoices, createInvoice, deleteInvoice, markAsPaid, markAsSent, cancelInvoice, generateInvoicePDF } =
+    useInvoiceStore();
+  const { clients, getClientById } = useClientStore();
+  const [isLoading, setIsLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [isAddModalOpen, setIsAddModalOpen] = useState(() => searchParams.get('action') === 'new');
+  const [previewInvoice, setPreviewInvoice] = useState<Invoice | null>(null);
+  const [statusFilter, setStatusFilter] = useState<InvoiceStatus | 'all'>('all');
+  const [deletingInvoiceId, setDeletingInvoiceId] = useState<string | null>(null);
+
+  // Fetch invoices on mount
+  useEffect(() => {
+    fetchInvoices().then(() => setIsLoading(false));
+  }, [fetchInvoices]);
+
+  // Get company invoices
+  const companyInvoices = useMemo(() => {
+    // In real app, filter by company_id from auth store
+    return invoices;
+  }, [invoices]);
+
+  // Filter invoices
+  const filteredInvoices = useMemo(() => {
+    let filtered = companyInvoices;
+
+    if (searchQuery) {
+      const query = searchQuery.toLowerCase();
+      filtered = filtered.filter(
+        (inv) =>
+          inv.invoice_number.toLowerCase().includes(query) ||
+          getClientById(inv.client_id)?.first_name.toLowerCase().includes(query) ||
+          getClientById(inv.client_id)?.last_name.toLowerCase().includes(query)
+      );
+    }
+
+    if (statusFilter !== 'all') {
+      filtered = filtered.filter((inv) => inv.status === statusFilter);
+    }
+
+    return filtered.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+  }, [companyInvoices, searchQuery, statusFilter, getClientById]);
+
+  // Stats
+  const stats = useMemo(() => {
+    const total = companyInvoices.reduce((sum: number, inv: Invoice) => sum + inv.total, 0);
+    const paid = companyInvoices
+      .filter((inv: Invoice) => inv.status === 'paid')
+      .reduce((sum: number, inv: Invoice) => sum + inv.total, 0);
+    const outstanding = companyInvoices
+      .filter((inv: Invoice) => inv.status === 'sent' || inv.status === 'overdue')
+      .reduce((sum: number, inv: Invoice) => sum + inv.total, 0);
+
+    return {
+      total,
+      paid,
+      outstanding,
+      count: companyInvoices.length,
+    };
+  }, [companyInvoices]);
+
+  const handleCreateInvoice = (data: InvoiceCreateInput) => {
+    try {
+      createInvoice(data);
+      toast.success('Račun kreiran');
+      setIsAddModalOpen(false);
+    } catch {
+      toast.error('Greška pri kreiranju računa. Pokušaj ponovo.');
+    }
+  };
+
+  const handleDeleteInvoice = (id: string) => {
+    try {
+      deleteInvoice(id);
+      toast.success('Račun obrisan');
+    } catch {
+      toast.error('Greška pri brisanju računa. Pokušaj ponovo.');
+    }
+  };
+
+  const handleMarkAsPaid = (id: string) => {
+    try {
+      markAsPaid(id);
+      toast.success('Račun označen kao plaćen');
+    } catch {
+      toast.error('Greška. Pokušaj ponovo.');
+    }
+  };
+
+  const handlePreview = (invoice: Invoice) => {
+    setPreviewInvoice(invoice);
+  };
+
+  if (isLoading) {
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center justify-between">
+          <Skeleton width={200} height={32} />
+          <Skeleton width={140} height={40} />
+        </div>
+        <SkeletonTable rows={5} columns={4} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Računi</h1>
+          <p className="text-slate-500 mt-1">Izdavanje računa i praćenje plaćanja</p>
+        </div>
+        <Button
+          onClick={() => setIsAddModalOpen(true)}
+          className="flex items-center justify-center gap-2"
+        >
+          <Plus size={20} />
+          <span>Novi račun</span>
+        </Button>
+      </div>
+
+      {/* Stats */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <Card className="p-4">
+          <p className="text-sm text-slate-500">Ukupno fakturirano</p>
+          <p className="text-2xl font-bold text-slate-900">€{stats.total.toFixed(2)}</p>
+        </Card>
+        <Card className="p-4">
+          <p className="text-sm text-slate-500">Plaćeno</p>
+          <p className="text-2xl font-bold text-emerald-600">€{stats.paid.toFixed(2)}</p>
+        </Card>
+        <Card className="p-4">
+          <p className="text-sm text-slate-500">Neplaćeno</p>
+          <p className="text-2xl font-bold text-amber-600">€{stats.outstanding.toFixed(2)}</p>
+        </Card>
+      </div>
+
+      {/* Filters */}
+      <div className="flex flex-col sm:flex-row gap-4">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-2.5 w-5 h-5 text-slate-400" />
+          <input
+            type="text"
+            placeholder="Pretraži račune po broju ili klijentu..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full pl-10 pr-4 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500"
+          />
+        </div>
+        <select
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value as InvoiceStatus | 'all')}
+          className="px-4 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500"
+        >
+          <option value="all">Svi statusi</option>
+          <option value="draft">Nacrti</option>
+          <option value="sent">Poslano</option>
+          <option value="paid">Plaćeno</option>
+          <option value="overdue">Dospjelo</option>
+          <option value="cancelled">Otkazano</option>
+        </select>
+      </div>
+
+      {/* Invoice List */}
+      <Card>
+        {filteredInvoices.length === 0 ? (
+          (searchQuery || statusFilter !== 'all') ? (
+            <EmptyState
+              icon={Search}
+              title="Nema rezultata"
+              message="Pokušajte s drugim filterima"
+            />
+          ) : (
+            <EmptyState
+              icon={FileText}
+              title="Nema računa"
+              message="Kreirajte prvi račun da biste započeli"
+              actionLabel="Kreiraj prvi račun"
+              onAction={() => setIsAddModalOpen(true)}
+            />
+          )
+        ) : (
+          <div className="divide-y divide-slate-200">
+            {filteredInvoices.map((invoice: Invoice) => {
+              const client = getClientById(invoice.client_id);
+              return (
+                <div key={invoice.id} className="p-4 hover:bg-slate-50 transition-colors">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="flex-1">
+                      <div className="flex items-center gap-3 flex-wrap">
+                        <h3 className="font-semibold text-slate-900">{invoice.invoice_number}</h3>
+                        <StatusBadge status={invoice.status} />
+                      </div>
+                      <div className="flex items-center gap-4 text-sm text-slate-500 mt-1">
+                        <span className="flex items-center gap-1">
+                          <User size={14} />
+                          {client ? `${client.first_name} ${client.last_name}` : 'Nepoznati klijent'}
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <Calendar size={14} />
+                          {new Date(invoice.issue_date).toLocaleDateString('hr-HR')}
+                        </span>
+                        {invoice.due_date && invoice.status !== 'paid' && (
+                          <span className={`flex items-center gap-1 ${new Date(invoice.due_date) < new Date() && invoice.status !== 'cancelled' ? 'text-red-500' : ''}`}>
+                            <Clock size={14} />
+                            Rok: {new Date(invoice.due_date).toLocaleDateString('hr-HR')}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-4">
+                      <div className="text-right">
+                        <p className="text-lg font-bold text-slate-900">€{invoice.total.toFixed(2)}</p>
+                        <p className="text-xs text-slate-500">{invoice.items.length} stavki</p>
+                      </div>
+
+                      <div className="flex items-center gap-1">
+                        <Button
+                          onClick={() => handlePreview(invoice)}
+                          className="p-2 text-slate-400 hover:text-cyan-600 hover:bg-cyan-50 rounded-lg"
+                          title="Pregled / PDF"
+                        >
+                          <Download size={18} />
+                        </Button>
+
+                        {invoice.status === 'draft' && (
+                          <Button
+                            onClick={() => markAsSent(invoice.id)}
+                            className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg"
+                            title="Označi kao poslano"
+                          >
+                            <Send size={18} />
+                          </Button>
+                        )}
+
+                        {(invoice.status === 'sent' || invoice.status === 'overdue') && (
+                          <Button
+                            onClick={() => handleMarkAsPaid(invoice.id)}
+                            className="p-2 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg"
+                            title="Označi kao plaćeno"
+                          >
+                            <CheckCircle size={18} />
+                          </Button>
+                        )}
+
+                        {(invoice.status === 'draft' || invoice.status === 'sent') && (
+                          <Button
+                            onClick={() => cancelInvoice(invoice.id)}
+                            className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg"
+                            title="Otkaži račun"
+                          >
+                            <XCircle size={18} />
+                          </Button>
+                        )}
+
+                        <Button
+                          onClick={() => setDeletingInvoiceId(invoice.id)}
+                          className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg"
+                          title="Obriši"
+                        >
+                          <Trash2 size={18} />
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </Card>
+
+      {/* Modals */}
+      <InvoiceFormModal
+        isOpen={isAddModalOpen}
+        onClose={() => setIsAddModalOpen(false)}
+        onSubmit={handleCreateInvoice}
+        clients={clients}
+      />
+
+      <PDFPreviewModal
+        isOpen={!!previewInvoice}
+        onClose={() => setPreviewInvoice(null)}
+        htmlContent={previewInvoice ? generateInvoicePDF(previewInvoice.id) || '' : ''}
+        invoiceNumber={previewInvoice?.invoice_number || ''}
+      />
+
+      <ConfirmDialog
+        isOpen={!!deletingInvoiceId}
+        onCancel={() => setDeletingInvoiceId(null)}
+        onConfirm={() => {
+          if (deletingInvoiceId) {
+            handleDeleteInvoice(deletingInvoiceId);
+            setDeletingInvoiceId(null);
+          }
+        }}
+        title="Obriši račun"
+        message="Jeste li sigurni da želite obrisati ovaj račun? Ova radnja se ne može poništiti."
+      />
+    </div>
+  );
+}

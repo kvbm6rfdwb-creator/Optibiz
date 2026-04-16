@@ -1,7 +1,7 @@
-'use client';
-
 import { Inter } from "next/font/google";
 import "./globals.css";
+import { Toaster } from "@/components/Toaster";
+import { SessionProvider } from "next-auth/react";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -13,7 +13,10 @@ export default function RootLayout({
   return (
     <html lang="hr">
       <body className={inter.className}>
-        {children}
+        <SessionProvider>
+          {children}
+        </SessionProvider>
+        <Toaster />
       </body>
     </html>
   );

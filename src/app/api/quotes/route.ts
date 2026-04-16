@@ -1,0 +1,70 @@
+// src/app/api/quotes/route.ts
+
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { auth } from "@/lib/auth";
+
+export async function GET(request: NextRequest) {
+  try {
+    const session = await auth();
+    console.log('QUOTES GET - SESSION:', JSON.stringify(session));
+    if (!session?.user?.companyId) {
+      console.log('QUOTES GET - ERROR: No companyId');
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const { searchParams } = new URL(request.url);
+    const status = searchParams.get("status");
+
+    const where: any = { company_id: session.user.companyId };
+    if (status) where.status = status;
+
+    const quotes = await prisma.quote.findMany({
+      where,
+      include: { klijent: { select: { ime: true, prezime: true } } },
+      orderBy: { datum: "desc" },
+    });
+
+    return NextResponse.json(quotes, { status: 200 });
+  } catch (error) {
+    return NextResponse.json({ error: "Failed to fetch quotes" }, { status: 500 });
+  }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const session = await auth();
+    console.log('QUOTES POST - SESSION:', JSON.stringify(session));
+    if (!session?.user?.companyId) {
+      console.log('QUOTES POST - ERROR: No companyId');
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const body = await request.json();
+    console.log('QUOTES POST - BODY:', JSON.stringify(body));
+
+    if (!body.klijent_id || !body.broj_ponude) {
+      console.log('QUOTES POST - ERROR: Missing required fields');
+      return NextResponse.json({ error: "Klijent i broj ponude su obavezni" }, { status: 400 });
+    }
+
+    const quote = await prisma.quote.create({
+      data: {
+        company_id: session.user.companyId,
+        klijent_id: body.klijent_id,
+        broj_ponude: body.broj_ponude,
+        datum: body.datum ? new Date(body.datum) : new Date(),
+        rok_valjanosti: body.rok_valjanosti ? new Date(body.rok_valjanosti) : null,
+        stavke: body.stavke || [],
+        ukupno: body.ukupno || 0,
+        status: body.status || "draft",
+      },
+    });
+
+    console.log('QUOTES POST - SUCCESS:', JSON.stringify(quote));
+    return NextResponse.json(quote, { status: 201 });
+  } catch (error) {
+    console.error('QUOTES POST - PRISMA ERROR:', error);
+    return NextResponse.json({ error: "Failed to create quote" }, { status: 500 });
+  }
+}

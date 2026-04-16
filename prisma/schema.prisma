@@ -1,0 +1,278 @@
+// OptiBiz Prisma Schema
+// Multi-tenant SaaS with Supabase PostgreSQL
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// NextAuth.js required models
+model Account {
+  id                String  @id @default(cuid())
+  userId            String  @map("user_id")
+  type              String
+  provider          String
+  providerAccountId String  @map("provider_account_id")
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@map("accounts")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique @map("session_token")
+  userId       String   @map("user_id")
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String?
+  password_hash String?
+  emailVerified DateTime? @map("email_verified")
+  image         String?
+  created_at    DateTime  @default(now())
+
+  accounts      Account[]
+  sessions      Session[]
+  ownedCompany  Company?
+
+  @@map("users")
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+  @@map("verification_tokens")
+}
+
+// OptiBiz Application Models
+model Company {
+  id            String   @id @default(cuid())
+  name          String
+  oib           String?
+  industry_code String?
+  feature_flags Json?    @default("{}")
+  created_at    DateTime @default(now())
+
+  owner_id String @unique
+  owner    User   @relation(fields: [owner_id], references: [id])
+
+  clients      Client[]
+  invoices     Invoice[]
+  appointments Appointment[]
+  tasks        Task[]
+  quotes       Quote[]
+  staff        StaffMember[]
+  shifts       Shift[]
+  transactions CashTransaction[]
+  inventory    InventoryItem[]
+
+  @@map("companies")
+}
+
+model Client {
+  id         String   @id @default(cuid())
+  company_id String
+  company    Company  @relation(fields: [company_id], references: [id], onDelete: Cascade)
+
+  ime       String
+  prezime   String
+  email     String?
+  telefon   String?
+  oib       String?
+  adresa    String?
+  grad      String?
+  postanski_broj String?
+  drzava    String?  @default("Hrvatska")
+  napomena  String?
+  created_at DateTime @default(now())
+
+  invoices     Invoice[]
+  appointments Appointment[]
+  tasks        Task[]
+  quotes       Quote[]
+
+  @@map("clients")
+}
+
+model Invoice {
+  id             String        @id @default(cuid())
+  company_id     String
+  company        Company       @relation(fields: [company_id], references: [id], onDelete: Cascade)
+  klijent_id     String
+  klijent        Client        @relation(fields: [klijent_id], references: [id], onDelete: Cascade)
+
+  broj_racuna    String
+  datum_izdavanja DateTime     @default(now())
+  datum_dospijeca DateTime?
+  stavke         Json          // Array of { naziv, kolicina, cijena, ukupno }
+  ukupno_bez_pdv Decimal       @db.Decimal(10, 2)
+  pdv_posto      Decimal       @default(25.00) @db.Decimal(5, 2)
+  pdv_iznos      Decimal       @db.Decimal(10, 2)
+  ukupno_s_pdv   Decimal       @db.Decimal(10, 2)
+  status         InvoiceStatus @default(draft)
+  napomena       String?
+  created_at     DateTime      @default(now())
+
+  @@map("invoices")
+}
+
+enum InvoiceStatus {
+  draft
+  sent
+  paid
+  overdue
+  cancelled
+}
+
+model Appointment {
+  id         String            @id @default(cuid())
+  company_id String
+  company    Company           @relation(fields: [company_id], references: [id], onDelete: Cascade)
+  klijent_id String?
+  klijent    Client?           @relation(fields: [klijent_id], references: [id], onDelete: SetNull)
+
+  naslov     String
+  datum      DateTime
+  vrijeme_od String            // HH:MM format
+  vrijeme_do String            // HH:MM format
+  napomena   String?
+  status     AppointmentStatus @default(scheduled)
+
+  @@map("appointments")
+}
+
+enum AppointmentStatus {
+  scheduled
+  completed
+  cancelled
+  no_show
+}
+
+model Task {
+  id         String       @id @default(cuid())
+  company_id String
+  company    Company      @relation(fields: [company_id], references: [id], onDelete: Cascade)
+  klijent_id String?
+  klijent    Client?      @relation(fields: [klijent_id], references: [id], onDelete: SetNull)
+
+  naslov     String
+  opis       String?
+  rok        DateTime?
+  prioritet  TaskPriority @default(medium)
+  kolona     String       @default("todo") // todo, in_progress, done
+  created_at DateTime     @default(now())
+
+  @@map("tasks")
+}
+
+enum TaskPriority {
+  low
+  medium
+  high
+}
+
+model Quote {
+  id              String      @id @default(cuid())
+  company_id      String
+  company         Company     @relation(fields: [company_id], references: [id], onDelete: Cascade)
+  klijent_id      String
+  klijent         Client      @relation(fields: [klijent_id], references: [id], onDelete: Cascade)
+
+  broj_ponude     String
+  datum           DateTime    @default(now())
+  rok_valjanosti  DateTime?
+  stavke          Json        // Array of { naziv, kolicina, cijena, ukupno }
+  ukupno          Decimal     @db.Decimal(10, 2)
+  status          QuoteStatus @default(draft)
+
+  @@map("quotes")
+}
+
+enum QuoteStatus {
+  draft
+  sent
+  accepted
+  rejected
+  expired
+}
+
+model StaffMember {
+  id         String  @id @default(cuid())
+  company_id String
+  company    Company @relation(fields: [company_id], references: [id], onDelete: Cascade)
+
+  ime       String
+  prezime   String
+  pozicija  String?
+  telefon   String?
+  email     String?
+
+  shifts Shift[]
+
+  @@map("staff_members")
+}
+
+model Shift {
+  id         String      @id @default(cuid())
+  company_id String
+  company    Company     @relation(fields: [company_id], references: [id], onDelete: Cascade)
+  staff_id   String
+  staff      StaffMember @relation(fields: [staff_id], references: [id], onDelete: Cascade)
+
+  datum     DateTime
+  od        String // HH:MM format
+  do        String // HH:MM format
+  napomena  String?
+
+  @@map("shifts")
+}
+
+model CashTransaction {
+  id         String   @id @default(cuid())
+  company_id String
+  company    Company  @relation(fields: [company_id], references: [id], onDelete: Cascade)
+
+  stavke     Json // Array of { naziv, kolicina, cijena }
+  ukupno     Decimal  @db.Decimal(10, 2)
+  created_at DateTime @default(now())
+
+  @@map("cash_transactions")
+}
+
+model InventoryItem {
+  id         String   @id @default(cuid())
+  company_id String
+  company    Company  @relation(fields: [company_id], references: [id], onDelete: Cascade)
+
+  naziv           String
+  sku             String?
+  kategorija      String?
+  kolicina        Decimal  @default(0) @db.Decimal(10, 2)
+  min_kolicina    Decimal? @db.Decimal(10, 2)
+  jedinica_mjere  String   @default("kom")
+  nabavna_cijena  Decimal? @db.Decimal(10, 2)
+  prodajna_cijena Decimal? @db.Decimal(10, 2)
+
+  @@map("inventory_items")
+}
