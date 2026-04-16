@@ -3,7 +3,7 @@
 
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { ModuleRouteGuard } from '@/components/ModuleRouteGuard';
 import { Card } from '@/components/ui/card';
@@ -236,13 +236,24 @@ function AppointmentModal({
 function CalendarPage() {
   const searchParams = useSearchParams();
   const { company } = useAuthStore();
-  const { appointments, addAppointment, updateAppointment, deleteAppointment, getAppointmentsByCompany } = useCalendarStore();
-  const { clients, getClientsByCompany } = useClientStore();
+  const { appointments, addAppointment, updateAppointment, deleteAppointment, getAppointmentsByCompany, fetchAppointments } = useCalendarStore();
+  const { clients, getClientsByCompany, fetchClients } = useClientStore();
 
   const [currentDate, setCurrentDate] = useState(new Date());
   const [view, setView] = useState<'week' | 'day'>('week');
   const [isModalOpen, setIsModalOpen] = useState(() => searchParams.get('action') === 'new');
   const [editingAppointment, setEditingAppointment] = useState<Appointment | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  // Fetch appointments and clients on mount
+  useEffect(() => {
+    const loadData = async () => {
+      setIsLoading(true);
+      await Promise.all([fetchAppointments(), fetchClients()]);
+      setIsLoading(false);
+    };
+    loadData();
+  }, [fetchAppointments, fetchClients]);
 
   if (!company) return null;
 

@@ -1,0 +1,479 @@
+// src/app/(dashboard)/reports/page.tsx
+// Reports & Analytics Dashboard - Server Component with Prisma
+
+import { prisma } from '@/lib/prisma';
+import { auth } from '@/lib/auth';
+import { redirect } from 'next/navigation';
+import { Card } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import {
+  BarChart2, TrendingUp, Users, FileText, CheckCircle,
+  Clock, DollarSign, Calendar, ArrowUpRight, ArrowDownRight
+} from 'lucide-react';
+
+// Helper to format currency
+const formatCurrency = (amount: number) => {
+  return new Intl.NumberFormat('hr-HR', {
+    style: 'currency',
+    currency: 'HRK',
+    minimumFractionDigits: 2,
+  }).format(amount);
+};
+
+// Helper to get month name
+const getMonthName = (date: Date) => {
+  return date.toLocaleDateString('hr-HR', { month: 'short' });
+};
+
+// Monthly Revenue Bar Chart Component
+function MonthlyRevenueChart({ data }: { data: { month: string; revenue: number }[] }) {
+  const maxRevenue = Math.max(...data.map((d) => d.revenue), 1);
+
+  return (
+    <div className="space-y-3">
+      {data.map((item, index) => (
+        <div key={index} className="flex items-center space-x-3">
+          <div className="w-12 text-sm text-slate-500 text-right">{item.month}</div>
+          <div className="flex-1 h-8 bg-slate-100 rounded-lg overflow-hidden">
+            <div
+              className="h-full bg-blue-500 rounded-lg transition-all duration-500"
+              style={{ width: `${(item.revenue / maxRevenue) * 100}%` }}
+            />
+          </div>
+          <div className="w-24 text-sm font-medium text-slate-700">
+            {formatCurrency(item.revenue)}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// KPI Card Component
+function KPICard({
+  title,
+  value,
+  subtitle,
+  icon: Icon,
+  trend,
+  trendUp,
+  color,
+}: {
+  title: string;
+  value: string;
+  subtitle?: string;
+  icon: any;
+  trend?: string;
+  trendUp?: boolean;
+  color: string;
+}) {
+  return (
+    <Card className="p-4">
+      <div className="flex items-start justify-between">
+        <div className="flex items-center space-x-3">
+          <div className={`p-2 rounded-lg ${color}`}>
+            <Icon className="w-5 h-5 text-white" />
+          </div>
+          <div>
+            <p className="text-sm text-slate-500">{title}</p>
+            <p className="text-2xl font-bold text-slate-900">{value}</p>
+            {subtitle && <p className="text-xs text-slate-400">{subtitle}</p>}
+          </div>
+        </div>
+        {trend && (
+          <div className={`flex items-center space-x-1 text-sm ${trendUp ? 'text-emerald-600' : 'text-red-600'}`}>
+            {trendUp ? <ArrowUpRight size={16} /> : <ArrowDownRight size={16} />}
+            <span>{trend}</span>
+          </div>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+// Main Reports Page
+export default async function ReportsPage() {
+  const session = await auth();
+
+  if (!session?.user?.companyId) {
+    redirect('/login');
+  }
+
+  const companyId = session.user.companyId;
+
+  // Date calculations
+  const now = new Date();
+  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+  const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+  const startOfLastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const endOfLastMonth = new Date(now.getFullYear(), now.getMonth(), 0);
+  const startOfYear = new Date(now.getFullYear(), 0, 1);
+
+  // Fetch all data in parallel
+  const [
+    // Revenue data
+    thisMonthRevenue,
+    lastMonthRevenue,
+    thisYearRevenue,
+
+    // Invoice statistics
+    invoiceStats,
+    totalInvoices,
+
+    // Client data
+    topClients,
+    totalClients,
+
+    // Task data
+    taskStats,
+
+    // Quote data
+    totalQuotes,
+
+    // Cash register data
+    thisMonthCash,
+  ] = await Promise.all([
+    // This month revenue (paid invoices)
+    prisma.invoice.aggregate({
+      where: {
+        company_id: companyId,
+        status: 'paid',
+        datum_izdavanja: { gte: startOfMonth, lte: endOfMonth },
+      },
+      _sum: { ukupno_s_pdv: true },
+    }),
+
+    // Last month revenue (paid invoices)
+    prisma.invoice.aggregate({
+      where: {
+        company_id: companyId,
+        status: 'paid',
+        datum_izdavanja: { gte: startOfLastMonth, lte: endOfLastMonth },
+      },
+      _sum: { ukupno_s_pdv: true },
+    }),
+
+    // This year revenue (paid invoices)
+    prisma.invoice.aggregate({
+      where: {
+        company_id: companyId,
+        status: 'paid',
+        datum_izdavanja: { gte: startOfYear },
+      },
+      _sum: { ukupno_s_pdv: true },
+    }),
+
+    // Invoice counts by status
+    prisma.invoice.groupBy({
+      by: ['status'],
+      where: { company_id: companyId },
+      _count: { id: true },
+    }),
+
+    // Total invoices count
+    prisma.invoice.count({ where: { company_id: companyId } }),
+
+    // Top 5 clients by total invoice value
+    prisma.invoice.groupBy({
+      by: ['klijent_id'],
+      where: { company_id: companyId },
+      _sum: { ukupno_s_pdv: true },
+      orderBy: { _sum: { ukupno_s_pdv: 'desc' } },
+      take: 5,
+    }),
+
+    // Total clients
+    prisma.client.count({ where: { company_id: companyId } }),
+
+    // Task statistics
+    Promise.all([
+      prisma.task.count({ where: { company_id: companyId } }),
+      prisma.task.count({ where: { company_id: companyId, kolona: 'done' } }),
+      prisma.task.count({
+        where: {
+          company_id: companyId,
+          rok: { lt: now },
+          kolona: { not: 'done' },
+        },
+      }),
+    ]),
+
+    // Total quotes
+    prisma.quote.count({ where: { company_id: companyId } }),
+
+    // This month cash register total
+    prisma.cashTransaction.aggregate({
+      where: {
+        company_id: companyId,
+        created_at: { gte: startOfMonth },
+      },
+      _sum: { ukupno: true },
+    }),
+  ]);
+
+  // Fetch client details for top clients
+  const topClientIds = topClients.map((c) => c.klijent_id);
+  const clientsDetails = await prisma.client.findMany({
+    where: { id: { in: topClientIds } },
+    select: { id: true, ime: true, prezime: true },
+  });
+
+  // Fetch monthly revenue for last 6 months (for chart)
+  const monthlyRevenueData = await Promise.all(
+    Array.from({ length: 6 }, (_, i) => {
+      const monthDate = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const monthStart = new Date(monthDate.getFullYear(), monthDate.getMonth(), 1);
+      const monthEnd = new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 0);
+
+      return prisma.invoice.aggregate({
+        where: {
+          company_id: companyId,
+          status: 'paid',
+          datum_izdavanja: { gte: monthStart, lte: monthEnd },
+        },
+        _sum: { ukupno_s_pdv: true },
+      }).then((result) => ({
+        month: getMonthName(monthDate),
+        revenue: Number(result._sum.ukupno_s_pdv || 0),
+      }));
+    })
+  );
+
+  // Reverse to show oldest first
+  const chartData = monthlyRevenueData.reverse();
+
+  // Calculate active tasks (total - done)
+  const [totalTasks, completedTasks, overdueTasks] = taskStats;
+  const activeTasks = totalTasks - completedTasks;
+
+  // Calculate revenue change percentage
+  const thisMonthAmount = Number(thisMonthRevenue._sum.ukupno_s_pdv || 0);
+  const lastMonthAmount = Number(lastMonthRevenue._sum.ukupno_s_pdv || 0);
+  const revenueChange = lastMonthAmount > 0
+    ? ((thisMonthAmount - lastMonthAmount) / lastMonthAmount * 100).toFixed(1)
+    : '0';
+  const revenueTrendUp = thisMonthAmount >= lastMonthAmount;
+
+  // Map invoice stats
+  const invoiceStatusCounts = {
+    draft: 0,
+    sent: 0,
+    paid: 0,
+    overdue: 0,
+    cancelled: 0,
+  };
+  invoiceStats.forEach((stat) => {
+    invoiceStatusCounts[stat.status as keyof typeof invoiceStatusCounts] = stat._count.id;
+  });
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Izvješća i Analitika</h1>
+          <p className="text-slate-500 mt-1">Pregled poslovnih pokazatelja i statistike</p>
+        </div>
+      </div>
+
+      {/* Quick Stats KPI Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <KPICard
+          title="Ukupno klijenata"
+          value={totalClients.toString()}
+          icon={Users}
+          color="bg-blue-500"
+        />
+        <KPICard
+          title="Ukupno računa"
+          value={totalInvoices.toString()}
+          subtitle={`${invoiceStatusCounts.paid} plaćenih`}
+          icon={FileText}
+          color="bg-emerald-500"
+        />
+        <KPICard
+          title="Ukupno ponuda"
+          value={totalQuotes.toString()}
+          icon={CheckCircle}
+          color="bg-purple-500"
+        />
+        <KPICard
+          title="Aktivni zadaci"
+          value={activeTasks.toString()}
+          subtitle={`${overdueTasks} zakašnjelih`}
+          icon={Clock}
+          color={overdueTasks > 0 ? 'bg-red-500' : 'bg-amber-500'}
+        />
+      </div>
+
+      {/* Revenue Overview Section */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Revenue Cards */}
+        <div className="lg:col-span-1 space-y-4">
+          <h2 className="text-lg font-semibold text-slate-900 flex items-center space-x-2">
+            <TrendingUp className="w-5 h-5 text-blue-600" />
+            <span>Pregled Prihoda</span>
+          </h2>
+
+          <Card className="p-4 border-l-4 border-l-blue-500">
+            <p className="text-sm text-slate-500">Ovaj mjesec</p>
+            <p className="text-2xl font-bold text-slate-900">
+              {formatCurrency(thisMonthAmount)}
+            </p>
+            <div className={`flex items-center space-x-1 text-sm mt-1 ${revenueTrendUp ? 'text-emerald-600' : 'text-red-600'}`}>
+              {revenueTrendUp ? <ArrowUpRight size={16} /> : <ArrowDownRight size={16} />}
+              <span>{revenueChange}% od prošlog mjeseca</span>
+            </div>
+          </Card>
+
+          <Card className="p-4 border-l-4 border-l-purple-500">
+            <p className="text-sm text-slate-500">Prošli mjesec</p>
+            <p className="text-2xl font-bold text-slate-900">
+              {formatCurrency(lastMonthAmount)}
+            </p>
+          </Card>
+
+          <Card className="p-4 border-l-4 border-l-emerald-500">
+            <p className="text-sm text-slate-500">Ova godina</p>
+            <p className="text-2xl font-bold text-slate-900">
+              {formatCurrency(Number(thisYearRevenue._sum.ukupno_s_pdv || 0))}
+            </p>
+          </Card>
+
+          {/* Cash Register Summary */}
+          <Card className="p-4 border-l-4 border-l-amber-500">
+            <p className="text-sm text-slate-500 flex items-center space-x-1">
+              <DollarSign size={14} />
+              <span>Blagajna ovaj mjesec</span>
+            </p>
+            <p className="text-2xl font-bold text-slate-900">
+              {formatCurrency(Number(thisMonthCash._sum.ukupno || 0))}
+            </p>
+          </Card>
+        </div>
+
+        {/* Monthly Revenue Chart */}
+        <Card className="lg:col-span-2 p-6">
+          <h2 className="text-lg font-semibold text-slate-900 mb-4 flex items-center space-x-2">
+            <BarChart2 className="w-5 h-5 text-blue-600" />
+            <span>Mjesečni Prihodi (Zadnjih 6 mjeseci)</span>
+          </h2>
+          <MonthlyRevenueChart data={chartData} />
+        </Card>
+      </div>
+
+      {/* Invoice Statistics & Top Clients */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Invoice Statistics */}
+        <Card className="p-6">
+          <h2 className="text-lg font-semibold text-slate-900 mb-4 flex items-center space-x-2">
+            <FileText className="w-5 h-5 text-blue-600" />
+            <span>Statistika Računa</span>
+          </h2>
+
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+            <div className="p-3 bg-slate-50 rounded-lg text-center">
+              <Badge variant="outline" className="mb-2">Nacrt</Badge>
+              <p className="text-2xl font-bold text-slate-900">{invoiceStatusCounts.draft}</p>
+            </div>
+            <div className="p-3 bg-blue-50 rounded-lg text-center">
+              <Badge variant="default" className="mb-2">Poslano</Badge>
+              <p className="text-2xl font-bold text-slate-900">{invoiceStatusCounts.sent}</p>
+            </div>
+            <div className="p-3 bg-emerald-50 rounded-lg text-center">
+              <Badge variant="secondary" className="mb-2 bg-emerald-100 text-emerald-700">Plaćeno</Badge>
+              <p className="text-2xl font-bold text-slate-900">{invoiceStatusCounts.paid}</p>
+            </div>
+            <div className="p-3 bg-red-50 rounded-lg text-center">
+              <Badge variant="danger" className="mb-2">Dospjelo</Badge>
+              <p className="text-2xl font-bold text-slate-900">{invoiceStatusCounts.overdue}</p>
+            </div>
+            <div className="p-3 bg-slate-100 rounded-lg text-center">
+              <Badge variant="secondary" className="mb-2">Otkazano</Badge>
+              <p className="text-2xl font-bold text-slate-900">{invoiceStatusCounts.cancelled}</p>
+            </div>
+            <div className="p-3 bg-blue-100 rounded-lg text-center">
+              <span className="text-xs text-slate-500 block mb-1">Ukupno</span>
+              <p className="text-2xl font-bold text-slate-900">{totalInvoices}</p>
+            </div>
+          </div>
+        </Card>
+
+        {/* Top Clients */}
+        <Card className="p-6">
+          <h2 className="text-lg font-semibold text-slate-900 mb-4 flex items-center space-x-2">
+            <Users className="w-5 h-5 text-blue-600" />
+            <span>Top 5 Klijenata (po vrijednosti)</span>
+          </h2>
+
+          {topClients.length === 0 ? (
+            <div className="text-center py-8 text-slate-500">
+              <Users className="w-12 h-12 text-slate-300 mx-auto mb-3" />
+              <p>Nema podataka o klijentima</p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {topClients.map((client, index) => {
+                const clientDetail = clientsDetails.find((c) => c.id === client.klijent_id);
+                const clientName = `${clientDetail?.ime || ''} ${clientDetail?.prezime || ''}`.trim() || 'Nepoznati klijent';
+
+                return (
+                  <div key={client.klijent_id} className="flex items-center justify-between p-3 bg-slate-50 rounded-lg">
+                    <div className="flex items-center space-x-3">
+                      <div className="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center text-sm font-bold text-blue-600">
+                        {index + 1}
+                      </div>
+                      <div>
+                        <p className="font-medium text-slate-900">{clientName}</p>
+                        <p className="text-xs text-slate-500">
+                          {formatCurrency(Number(client._sum.ukupno_s_pdv || 0))} ukupno
+                        </p>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <p className="font-semibold text-slate-900">
+                        {formatCurrency(Number(client._sum.ukupno_s_pdv || 0))}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </Card>
+      </div>
+
+      {/* Task Summary */}
+      <Card className="p-6">
+        <h2 className="text-lg font-semibold text-slate-900 mb-4 flex items-center space-x-2">
+          <CheckCircle className="w-5 h-5 text-blue-600" />
+          <span>Pregled Zadataka</span>
+        </h2>
+
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="p-4 bg-slate-50 rounded-lg text-center">
+            <p className="text-sm text-slate-500">Ukupno zadataka</p>
+            <p className="text-3xl font-bold text-slate-900">{totalTasks}</p>
+          </div>
+          <div className="p-4 bg-emerald-50 rounded-lg text-center">
+            <p className="text-sm text-slate-500">Završeni</p>
+            <p className="text-3xl font-bold text-emerald-600">{completedTasks}</p>
+          </div>
+          <div className="p-4 bg-amber-50 rounded-lg text-center">
+            <p className="text-sm text-slate-500">Aktivni</p>
+            <p className="text-3xl font-bold text-amber-600">{activeTasks}</p>
+          </div>
+          <div className="p-4 bg-red-50 rounded-lg text-center">
+            <p className="text-sm text-slate-500">Zakašnjeli</p>
+            <p className="text-3xl font-bold text-red-600">{overdueTasks}</p>
+          </div>
+        </div>
+      </Card>
+
+      {/* Footer */}
+      <div className="text-center text-sm text-slate-400 pt-4">
+        <p>Izvješće generirano: {now.toLocaleDateString('hr-HR', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</p>
+      </div>
+    </div>
+  );
+}
