@@ -52,7 +52,7 @@ export async function POST(request: NextRequest) {
 
     // Send reminder email
     await resend.emails.send({
-      from: `${company?.name || "Optibiz"} <noreply@optibiz.hr>`,
+      from: "OptiBiz <onboarding@resend.dev>",
       to: appointment.klijent.email,
       subject: `Podsjetnik na termin - ${appointment.naslov}`,
       html: appointmentReminderHtml({

@@ -76,7 +76,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
             : "N/A";
 
           await resend.emails.send({
-            from: `${company?.name || "Optibiz"} <noreply@optibiz.hr>`,
+            from: "OptiBiz <onboarding@resend.dev>",
             to: client.email,
             subject: `Nova faktura - #${invoice.broj_racuna}`,
             html: invoiceEmailHtml({
