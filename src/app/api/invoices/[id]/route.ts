@@ -27,6 +27,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params;
+    console.log("Invoice PUT body:", JSON.stringify(await request.clone().json(), null, 2));
     const session = await auth();
     if (!session?.user?.companyId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
