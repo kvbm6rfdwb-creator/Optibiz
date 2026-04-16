@@ -312,6 +312,20 @@ function QuoteModal({
                 </button>
               )}
 
+              {quote && (
+                <a
+                  href={`/api/quotes/${quote.id}/pdf`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  download
+                  className="px-4 py-2 border border-slate-200 hover:bg-slate-50 rounded-lg flex items-center space-x-2"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <FileText size={18} />
+                  <span>Preuzmi PDF</span>
+                </a>
+              )}
+
               {quote && quote.status !== 'converted' && onConvert && (
                 <button
                   type="button"

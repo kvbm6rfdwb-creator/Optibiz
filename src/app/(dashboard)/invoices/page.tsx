@@ -634,13 +634,16 @@ export default function InvoicesPage() {
                       </div>
 
                       <div className="flex items-center gap-1">
-                        <Button
-                          onClick={() => handlePreview(invoice)}
-                          className="p-2 text-slate-400 hover:text-cyan-600 hover:bg-cyan-50 rounded-lg"
-                          title="Pregled / PDF"
+                        <a
+                          href={`/api/invoices/${invoice.id}/pdf`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          download
+                          className="p-2 text-slate-400 hover:text-cyan-600 hover:bg-cyan-50 rounded-lg inline-flex items-center"
+                          title="Preuzmi PDF"
                         >
                           <Download size={18} />
-                        </Button>
+                        </a>
 
                         {invoice.status === 'draft' && (
                           <Button

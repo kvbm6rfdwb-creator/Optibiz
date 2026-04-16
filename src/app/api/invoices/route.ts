@@ -44,8 +44,6 @@ export async function POST(request: NextRequest) {
     const companyId = session.user.companyId;
     const body = await request.json();
 
-    console.log("Invoice POST body:", JSON.stringify(body, null, 2));
-
     if (!body.klijent_id || !body.broj_racuna) {
       return NextResponse.json({ error: "Klijent i broj računa su obavezni" }, { status: 400 });
     }
@@ -63,14 +61,6 @@ export async function POST(request: NextRequest) {
     // Calculate PDV and total with PDV
     const pdv_iznos = (ukupno_bez_pdv * pdv_posto) / 100;
     const ukupno_s_pdv = ukupno_bez_pdv + pdv_iznos;
-
-    console.log("Creating invoice with calculated totals:", {
-      stavkeCount: stavke.length,
-      ukupno_bez_pdv,
-      pdv_posto,
-      pdv_iznos,
-      ukupno_s_pdv,
-    });
 
     const invoice = await prisma.invoice.create({
       data: {
