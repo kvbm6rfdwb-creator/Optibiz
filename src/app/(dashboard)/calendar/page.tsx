@@ -14,7 +14,7 @@ import { Appointment, AppointmentStatus } from '@/types';
 import {
   CalendarDays, Plus, ChevronLeft, ChevronRight, Clock,
   User, CheckCircle, XCircle, AlertCircle, MoreVertical,
-  Trash2, Edit2
+  Trash2, Edit2, Mail
 } from 'lucide-react';
 
 // Status config
@@ -325,6 +325,25 @@ function CalendarPage() {
     setIsModalOpen(true);
   };
 
+  const handleSendReminder = async (appointmentId: string) => {
+    try {
+      const response = await fetch('/api/appointments/send-reminder', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ appointmentId }),
+      });
+
+      if (response.ok) {
+        alert('Podsjetnik uspješno poslan!');
+      } else {
+        const error = await response.json();
+        alert(error.error || 'Greška pri slanju podsjetnika');
+      }
+    } catch (error) {
+      alert('Greška pri slanju podsjetnika');
+    }
+  };
+
   const getAppointmentsForDay = (date: Date) => {
     const dateStr = date.toISOString().split('T')[0];
     return companyAppointments
@@ -443,7 +462,7 @@ function CalendarPage() {
                             e.stopPropagation();
                             handleEdit(apt);
                           }}
-                          className={`text-xs p-1.5 rounded mb-1 cursor-pointer hover:shadow-md transition-shadow ${statusConfig[apt.status].bg}`}
+                          className={`text-xs p-1.5 rounded mb-1 cursor-pointer hover:shadow-md transition-shadow ${statusConfig[apt.status].bg} group relative`}
                         >
                           <div className={`font-medium truncate ${statusConfig[apt.status].color}`}>
                             {apt.start_time} {apt.title}
@@ -451,6 +470,17 @@ function CalendarPage() {
                           {apt.client_name && (
                             <div className="text-slate-500 truncate text-[10px]">{apt.client_name}</div>
                           )}
+                          {/* Send Reminder Button */}
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleSendReminder(apt.id);
+                            }}
+                            className="absolute top-0.5 right-0.5 p-0.5 bg-white/80 hover:bg-white rounded opacity-0 group-hover:opacity-100 transition-opacity"
+                            title="Pošalji podsjetnik"
+                          >
+                            <Mail size={10} className="text-slate-500" />
+                          </button>
                         </div>
                       ))}
                     </div>

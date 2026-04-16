@@ -3,6 +3,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
+import { resend } from "@/lib/resend";
+import { invoiceEmailHtml } from "@/lib/emails/invoiceEmail";
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -49,6 +51,48 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
         napomena: body.napomena ?? existing.napomena,
       },
     });
+
+    // Send email if status changed to "sent"
+    if (body.status === "sent") {
+      try {
+        const [client, company] = await Promise.all([
+          prisma.client.findFirst({
+            where: { id: existing.klijent_id },
+            select: { ime: true, prezime: true, email: true },
+          }),
+          prisma.company.findFirst({
+            where: { id: session.user.companyId },
+            select: { name: true },
+          }),
+        ]);
+
+        if (client?.email) {
+          const amount = Number(invoice.ukupno_s_pdv).toLocaleString("hr-HR", {
+            style: "currency",
+            currency: "HRK",
+          });
+          const dueDate = invoice.datum_dospijeca
+            ? new Date(invoice.datum_dospijeca).toLocaleDateString("hr-HR")
+            : "N/A";
+
+          await resend.emails.send({
+            from: `${company?.name || "Optibiz"} <noreply@optibiz.hr>`,
+            to: client.email,
+            subject: `Nova faktura - #${invoice.broj_racuna}`,
+            html: invoiceEmailHtml({
+              companyName: company?.name || "Optibiz",
+              clientName: `${client.ime} ${client.prezime}`,
+              invoiceNumber: invoice.broj_racuna,
+              amount,
+              dueDate,
+            }),
+          });
+        }
+      } catch (emailError) {
+        console.error("Failed to send invoice email:", emailError);
+        // Don't fail the API response if email fails
+      }
+    }
 
     return NextResponse.json(invoice, { status: 200 });
   } catch (error) {

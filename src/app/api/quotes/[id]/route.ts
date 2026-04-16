@@ -3,6 +3,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
+import { resend } from "@/lib/resend";
+import { quoteEmailHtml } from "@/lib/emails/quoteEmail";
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -50,6 +52,48 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
         klijent_id: body.klijent_id ?? existing.klijent_id,
       },
     });
+
+    // Send email if status changed to "sent"
+    if (body.status === "sent") {
+      try {
+        const [client, company] = await Promise.all([
+          prisma.client.findFirst({
+            where: { id: existing.klijent_id },
+            select: { ime: true, prezime: true, email: true },
+          }),
+          prisma.company.findFirst({
+            where: { id: session.user.companyId },
+            select: { name: true },
+          }),
+        ]);
+
+        if (client?.email) {
+          const amount = Number(quote.ukupno).toLocaleString("hr-HR", {
+            style: "currency",
+            currency: "HRK",
+          });
+          const validUntil = quote.rok_valjanosti
+            ? new Date(quote.rok_valjanosti).toLocaleDateString("hr-HR")
+            : "N/A";
+
+          await resend.emails.send({
+            from: `${company?.name || "Optibiz"} <noreply@optibiz.hr>`,
+            to: client.email,
+            subject: `Nova ponuda - #${quote.broj_ponude}`,
+            html: quoteEmailHtml({
+              companyName: company?.name || "Optibiz",
+              clientName: `${client.ime} ${client.prezime}`,
+              quoteNumber: quote.broj_ponude,
+              amount,
+              validUntil,
+            }),
+          });
+        }
+      } catch (emailError) {
+        console.error("Failed to send quote email:", emailError);
+        // Don't fail the API response if email fails
+      }
+    }
 
     return NextResponse.json(quote, { status: 200 });
   } catch (error) {
