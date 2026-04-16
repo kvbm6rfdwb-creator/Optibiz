@@ -52,6 +52,8 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       },
     });
 
+    console.log("Updated invoice:", JSON.stringify(invoice, null, 2));
+
     // Send email if status changed to "sent"
     if (body.status === "sent") {
       try {
@@ -67,7 +69,6 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
         ]);
 
         if (client?.email) {
-          const amount = Number(invoice.ukupno_s_pdv).toFixed(2);
           const dueDate = invoice.datum_dospijeca
             ? new Date(invoice.datum_dospijeca).toLocaleDateString("hr-HR")
             : "N/A";
@@ -80,7 +81,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
               companyName: company?.name || "Optibiz",
               clientName: `${client.ime} ${client.prezime}`,
               invoiceNumber: invoice.broj_racuna,
-              amount,
+              amount: invoice.ukupno_s_pdv?.toString() ?? '0.00',
               dueDate,
             }),
           });
