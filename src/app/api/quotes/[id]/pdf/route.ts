@@ -121,7 +121,14 @@ export async function GET(
       )
     );
 
-    const pdfBuffer = await renderToBuffer(element);
+    let pdfBuffer = await renderToBuffer(element);
+    console.log('pdfBuffer type:', typeof pdfBuffer, Buffer.isBuffer(pdfBuffer));
+    console.log('Returning PDF buffer, size:', pdfBuffer?.length, 'bytes');
+
+    // Ensure pdfBuffer is a proper Buffer
+    if (!Buffer.isBuffer(pdfBuffer)) {
+      pdfBuffer = Buffer.from(pdfBuffer);
+    }
 
     return new Response(pdfBuffer, {
       status: 200,
