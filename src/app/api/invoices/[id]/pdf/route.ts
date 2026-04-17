@@ -139,6 +139,7 @@ export async function GET(
       pdfBuffer = Buffer.from(pdfBuffer);
     }
 
+    console.log('SUCCESS: Returning PDF with filename:', `racun-${invoice.broj_racuna}.pdf`);
     return new Response(pdfBuffer, {
       status: 200,
       headers: {
@@ -148,6 +149,7 @@ export async function GET(
       },
     });
   } catch (error) {
+    console.error('CATCH BLOCK ENTERED - PDF generation failed');
     console.error('PDF generation error:', error);
     console.error('Error message:', error instanceof Error ? error.message : String(error));
     console.error('Error stack:', error instanceof Error ? error.stack : 'no stack');
