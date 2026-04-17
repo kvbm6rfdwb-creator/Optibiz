@@ -10,6 +10,12 @@ export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  // TEMP TEST - remove after debugging
+  return new Response('PDF ROUTE HIT', {
+    status: 200,
+    headers: { 'Content-Type': 'text/plain' },
+  });
+
   try {
     const session = await auth();
     if (!session?.user?.companyId) {
