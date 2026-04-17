@@ -19,7 +19,7 @@ export async function GET(
     const { id } = await params;
 
     // Fetch quote with related data
-    const quote = await prisma.quote.findFirst({
+    let quote = await prisma.quote.findFirst({
       where: {
         id,
         company_id: session.user.companyId,
@@ -30,105 +30,133 @@ export async function GET(
       },
     });
 
+    // If not found by UUID, try by quote number
+    if (!quote) {
+      quote = await prisma.quote.findFirst({
+        where: {
+          broj_ponude: id,
+          company_id: session.user.companyId,
+        },
+        include: {
+          klijent: true,
+          company: true,
+        },
+      });
+    }
+
     if (!quote) {
       return NextResponse.json({ error: 'Quote not found' }, { status: 404 });
     }
 
     // Parse stavke from JSON
     const stavke = Array.isArray(quote.stavke) ? quote.stavke : [];
+    const formatDate = (date: Date | null) => date ? new Date(date).toLocaleDateString('hr-HR') : 'N/A';
 
-    // Dynamically import @react-pdf/renderer and React to avoid bundling issues
-    const React = await import('react');
-    const { renderToBuffer, Document, Page, View, Text, StyleSheet } = await import('@react-pdf/renderer');
+    // Generate HTML for PDF
+    const html = `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <style>
+    body { font-family: Arial, sans-serif; padding: 40px; font-size: 12px; }
+    .header { display: flex; justify-content: space-between; margin-bottom: 30px; }
+    .company-info { flex: 1; }
+    .quote-info { flex: 1; text-align: right; }
+    .title { font-size: 24px; font-weight: bold; margin-bottom: 10px; }
+    .label { font-weight: bold; margin-bottom: 3px; }
+    .value { margin-bottom: 5px; }
+    .section { margin-bottom: 20px; }
+    table { width: 100%; margin-top: 20px; border-collapse: collapse; }
+    th { background-color: #f0f0f0; padding: 8px; text-align: left; border-bottom: 1px solid #000; }
+    td { padding: 8px; border-bottom: 1px solid #ccc; }
+    .text-right { text-align: right; }
+    .text-center { text-align: center; }
+    .totals { margin-top: 20px; text-align: right; }
+    .total-row { display: flex; justify-content: flex-end; margin-bottom: 3px; }
+    .grand-total { font-weight: bold; font-size: 14px; margin-top: 10px; padding-top: 10px; border-top: 1px solid #000; }
+    .status-badge { margin-top: 20px; padding: 10px; background-color: #e0e0e0; display: inline-block; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="company-info">
+      <div class="title">Ponuda</div>
+      <div>${quote.company?.name || ''}</div>
+      <div>${quote.company?.oib ? `OIB: ${quote.company.oib}` : ''}</div>
+    </div>
+    <div class="quote-info">
+      <div class="label">Broj ponude:</div>
+      <div class="value">${quote.broj_ponude}</div>
+      <div class="label">Datum:</div>
+      <div class="value">${formatDate(quote.datum)}</div>
+      <div class="label">Rok valjanosti:</div>
+      <div class="value">${formatDate(quote.rok_valjanosti)}</div>
+    </div>
+  </div>
 
-    const styles = StyleSheet.create({
-      page: { padding: 40, fontSize: 10, fontFamily: 'Helvetica' },
-      header: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 30 },
-      companyInfo: { flex: 1 },
-      quoteInfo: { flex: 1, alignItems: 'flex-end' },
-      title: { fontSize: 24, fontWeight: 'bold', marginBottom: 10 },
-      label: { fontWeight: 'bold', marginBottom: 3 },
-      value: { marginBottom: 5 },
-      section: { marginBottom: 20 },
-      table: { marginTop: 20 },
-      tableHeader: { flexDirection: 'row', backgroundColor: '#f0f0f0', padding: 8, borderBottomWidth: 1, borderBottomColor: '#000' },
-      tableRow: { flexDirection: 'row', padding: 8, borderBottomWidth: 0.5, borderBottomColor: '#ccc' },
-      col1: { flex: 3 },
-      col2: { flex: 1, textAlign: 'center' },
-      col3: { flex: 1, textAlign: 'right' },
-      col4: { flex: 1, textAlign: 'right' },
-      col5: { flex: 1, textAlign: 'right' },
-      totals: { marginTop: 20, alignItems: 'flex-end' },
-      totalRow: { flexDirection: 'row', justifyContent: 'flex-end', marginBottom: 3 },
-      totalLabel: { width: 120, textAlign: 'right', marginRight: 10 },
-      totalValue: { width: 80, textAlign: 'right' },
-      grandTotal: { fontWeight: 'bold', fontSize: 12, marginTop: 5, paddingTop: 5, borderTopWidth: 1, borderTopColor: '#000' },
-      statusBadge: { marginTop: 10, padding: 5, backgroundColor: '#e0e0e0', borderRadius: 3 },
+  <div class="section">
+    <div class="label">Klijent:</div>
+    <div>${quote.klijent?.ime || ''} ${quote.klijent?.prezime || ''}</div>
+    ${quote.klijent?.oib ? `<div>OIB: ${quote.klijent.oib}</div>` : ''}
+    ${quote.klijent?.adresa ? `<div>${quote.klijent.adresa}</div>` : ''}
+    ${quote.klijent?.grad ? `<div>${quote.klijent.grad}</div>` : ''}
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Naziv</th>
+        <th class="text-center">Količina</th>
+        <th class="text-right">Cijena</th>
+        <th class="text-center">PDV %</th>
+        <th class="text-right">Ukupno</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${stavke.map(item => `
+        <tr>
+          <td>${item.naziv || ''}</td>
+          <td class="text-center">${item.kolicina || 0}</td>
+          <td class="text-right">${Number(item.cijena || 0).toFixed(2)} €</td>
+          <td class="text-center">${item.pdv_stopa || 25}%</td>
+          <td class="text-right">${Number(item.ukupno || 0).toFixed(2)} €</td>
+        </tr>
+      `).join('')}
+    </tbody>
+  </table>
+
+  <div class="totals">
+    <div class="total-row grand-total">
+      <span>UKUPNO: ${Number(quote.ukupno || 0).toFixed(2)} €</span>
+    </div>
+  </div>
+
+  <div class="status-badge">
+    Status: ${quote.status || 'draft'}
+  </div>
+</body>
+</html>`;
+
+    // Generate PDF using Puppeteer
+    const puppeteer = await import('puppeteer-core');
+    const chromium = await import('@sparticuz/chromium');
+
+    const browser = await puppeteer.launch({
+      args: chromium.default.args,
+      executablePath: await chromium.default.executablePath(),
+      headless: chromium.default.headless,
     });
 
-    const formatDate = (date: Date | null) => date ? new Date(date).toLocaleDateString('hr-HR') : 'N/A';
-    const e = React.createElement;
+    const page = await browser.newPage();
+    await page.setContent(html, { waitUntil: 'networkidle0' });
 
-    const element = e(Document, null,
-      e(Page, { size: 'A4', style: styles.page },
-        e(View, { style: styles.header },
-          e(View, { style: styles.companyInfo },
-            e(Text, { style: styles.title }, 'Ponuda'),
-            e(Text, null, quote.company?.name || ''),
-            e(Text, null, quote.company?.oib ? `OIB: ${quote.company.oib}` : ''),
-          ),
-          e(View, { style: styles.quoteInfo },
-            e(Text, { style: styles.label }, 'Broj ponude:'),
-            e(Text, { style: styles.value }, quote.broj_ponude),
-            e(Text, { style: styles.label }, 'Datum:'),
-            e(Text, { style: styles.value }, formatDate(quote.datum)),
-            e(Text, { style: styles.label }, 'Rok valjanosti:'),
-            e(Text, { style: styles.value }, formatDate(quote.rok_valjanosti)),
-          ),
-        ),
-        e(View, { style: styles.section },
-          e(Text, { style: styles.label }, 'Klijent:'),
-          e(Text, null, `${quote.klijent?.ime || ''} ${quote.klijent?.prezime || ''}`),
-          quote.klijent?.oib ? e(Text, null, `OIB: ${quote.klijent.oib}`) : null,
-          quote.klijent?.adresa ? e(Text, null, quote.klijent.adresa) : null,
-          quote.klijent?.grad ? e(Text, null, quote.klijent.grad) : null,
-        ),
-        e(View, { style: [styles.table, styles.tableHeader] },
-          e(Text, { style: styles.col1 }, 'Naziv'),
-          e(Text, { style: styles.col2 }, 'Količina'),
-          e(Text, { style: styles.col3 }, 'Cijena'),
-          e(Text, { style: styles.col4 }, 'PDV %'),
-          e(Text, { style: styles.col5 }, 'Ukupno'),
-        ),
-        ...stavke.map((item: any, i: number) =>
-          e(View, { style: styles.tableRow, key: i },
-            e(Text, { style: styles.col1 }, item.naziv || ''),
-            e(Text, { style: styles.col2 }, String(item.kolicina || 0)),
-            e(Text, { style: styles.col3 }, `${Number(item.cijena || 0).toFixed(2)} €`),
-            e(Text, { style: styles.col4 }, `${item.pdv_stopa || 25}%`),
-            e(Text, { style: styles.col5 }, `${Number(item.ukupno || 0).toFixed(2)} €`),
-          )
-        ),
-        e(View, { style: styles.totals },
-          e(View, { style: [styles.totalRow, styles.grandTotal] },
-            e(Text, { style: styles.totalLabel }, 'UKUPNO:'),
-            e(Text, { style: styles.totalValue }, `${Number(quote.ukupno || 0).toFixed(2)} €`),
-          ),
-        ),
-        e(View, { style: styles.statusBadge },
-          e(Text, null, `Status: ${quote.status || 'draft'}`),
-        ),
-      )
-    );
+    const pdfBuffer = await page.pdf({
+      format: 'A4',
+      printBackground: true,
+    });
 
-    let pdfBuffer = await renderToBuffer(element);
-    console.log('pdfBuffer type:', typeof pdfBuffer, Buffer.isBuffer(pdfBuffer));
-    console.log('Returning PDF buffer, size:', pdfBuffer?.length, 'bytes');
-
-    // Ensure pdfBuffer is a proper Buffer
-    if (!Buffer.isBuffer(pdfBuffer)) {
-      pdfBuffer = Buffer.from(pdfBuffer);
-    }
+    await browser.close();
 
     return new Response(pdfBuffer, {
       status: 200,
@@ -140,8 +168,6 @@ export async function GET(
     });
   } catch (error) {
     console.error('PDF generation error:', error);
-    console.error('Error message:', error instanceof Error ? error.message : String(error));
-    console.error('Error stack:', error instanceof Error ? error.stack : 'no stack');
     return new Response(
       JSON.stringify({
         error: 'Failed to generate PDF',
