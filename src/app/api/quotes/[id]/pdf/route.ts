@@ -140,12 +140,12 @@ export async function GET(
 
     // Generate PDF using Puppeteer
     const puppeteer = await import('puppeteer-core');
-    const chromium = await import('@sparticuz/chromium');
+    const chromium = await import('@sparticuz/chromium-min');
 
     const browser = await puppeteer.launch({
-      args: chromium.default.args,
-      executablePath: await chromium.default.executablePath(),
-      headless: chromium.default.headless,
+      args: chromium.args,
+      executablePath: await chromium.executablePath(),
+      headless: chromium.headless,
     });
 
     const page = await browser.newPage();
