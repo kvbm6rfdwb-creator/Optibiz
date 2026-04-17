@@ -37,195 +37,106 @@ export async function GET(
     // Parse stavke from JSON
     const stavke = Array.isArray(invoice.stavke) ? invoice.stavke : [];
 
-    // Dynamically import @react-pdf/renderer to avoid bundling issues
+    // Dynamically import @react-pdf/renderer and React to avoid bundling issues
+    const React = await import('react');
     const { renderToBuffer, Document, Page, View, Text, StyleSheet } = await import('@react-pdf/renderer');
 
-    // Create styles
     const styles = StyleSheet.create({
-      page: {
-        padding: 40,
-        fontSize: 10,
-        fontFamily: 'Helvetica',
-      },
-      header: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        marginBottom: 30,
-      },
-      companyInfo: {
-        flex: 1,
-      },
-      invoiceInfo: {
-        flex: 1,
-        alignItems: 'flex-end',
-      },
-      title: {
-        fontSize: 24,
-        fontWeight: 'bold',
-        marginBottom: 10,
-      },
-      label: {
-        fontWeight: 'bold',
-        marginBottom: 3,
-      },
-      value: {
-        marginBottom: 5,
-      },
-      section: {
-        marginBottom: 20,
-      },
-      table: {
-        marginTop: 20,
-      },
-      tableHeader: {
-        flexDirection: 'row',
-        backgroundColor: '#f0f0f0',
-        padding: 8,
-        borderBottomWidth: 1,
-        borderBottomColor: '#000',
-      },
-      tableRow: {
-        flexDirection: 'row',
-        padding: 8,
-        borderBottomWidth: 0.5,
-        borderBottomColor: '#ccc',
-      },
+      page: { padding: 40, fontSize: 10, fontFamily: 'Helvetica' },
+      header: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 30 },
+      companyInfo: { flex: 1 },
+      invoiceInfo: { flex: 1, alignItems: 'flex-end' },
+      title: { fontSize: 24, fontWeight: 'bold', marginBottom: 10 },
+      label: { fontWeight: 'bold', marginBottom: 3 },
+      value: { marginBottom: 5 },
+      section: { marginBottom: 20 },
+      table: { marginTop: 20 },
+      tableHeader: { flexDirection: 'row', backgroundColor: '#f0f0f0', padding: 8, borderBottomWidth: 1, borderBottomColor: '#000' },
+      tableRow: { flexDirection: 'row', padding: 8, borderBottomWidth: 0.5, borderBottomColor: '#ccc' },
       col1: { flex: 3 },
       col2: { flex: 1, textAlign: 'center' },
       col3: { flex: 1, textAlign: 'right' },
       col4: { flex: 1, textAlign: 'right' },
       col5: { flex: 1, textAlign: 'right' },
-      totals: {
-        marginTop: 20,
-        alignItems: 'flex-end',
-      },
-      totalRow: {
-        flexDirection: 'row',
-        justifyContent: 'flex-end',
-        marginBottom: 3,
-      },
-      totalLabel: {
-        width: 100,
-        textAlign: 'right',
-        marginRight: 10,
-      },
-      totalValue: {
-        width: 80,
-        textAlign: 'right',
-      },
-      grandTotal: {
-        fontWeight: 'bold',
-        fontSize: 12,
-        marginTop: 5,
-        paddingTop: 5,
-        borderTopWidth: 1,
-        borderTopColor: '#000',
-      },
-      footer: {
-        position: 'absolute',
-        bottom: 30,
-        left: 40,
-        right: 40,
-        fontSize: 8,
-        color: '#666',
-        textAlign: 'center',
-      },
+      totals: { marginTop: 20, alignItems: 'flex-end' },
+      totalRow: { flexDirection: 'row', justifyContent: 'flex-end', marginBottom: 3 },
+      totalLabel: { width: 120, textAlign: 'right', marginRight: 10 },
+      totalValue: { width: 80, textAlign: 'right' },
+      grandTotal: { fontWeight: 'bold', fontSize: 12, marginTop: 5, paddingTop: 5, borderTopWidth: 1, borderTopColor: '#000' },
+      note: { marginTop: 40 },
     });
 
-    // Format date helper
-    const formatDate = (date: Date | null) => {
-      if (!date) return 'N/A';
-      return new Date(date).toLocaleDateString('hr-HR');
-    };
+    const formatDate = (date: Date | null) => date ? new Date(date).toLocaleDateString('hr-HR') : 'N/A';
+    const e = React.createElement;
 
-    // Create PDF element
-    const invoiceElement = Document({
-      children: [
-        Page({
-          size: 'A4',
-          style: styles.page,
-          children: [
-            // Header
-            View({ style: styles.header, children: [
-              View({ style: styles.companyInfo, children: [
-                Text({ style: styles.title, children: ['Račun'] }),
-                Text({ children: [invoice.company?.name || ''] }),
-                Text({ children: [invoice.company?.oib ? `OIB: ${invoice.company.oib}` : ''] }),
-              ]}),
-              View({ style: styles.invoiceInfo, children: [
-                Text({ style: styles.label, children: ['Broj računa:'] }),
-                Text({ style: styles.value, children: [invoice.broj_racuna] }),
-                Text({ style: styles.label, children: ['Datum izdavanja:'] }),
-                Text({ style: styles.value, children: [formatDate(invoice.datum_izdavanja)] }),
-                Text({ style: styles.label, children: ['Datum dospijeća:'] }),
-                Text({ style: styles.value, children: [formatDate(invoice.datum_dospijeca)] }),
-              ]}),
-            ]}),
+    const element = e(Document, null,
+      e(Page, { size: 'A4', style: styles.page },
+        e(View, { style: styles.header },
+          e(View, { style: styles.companyInfo },
+            e(Text, { style: styles.title }, 'Račun'),
+            e(Text, null, invoice.company?.name || ''),
+            e(Text, null, invoice.company?.oib ? `OIB: ${invoice.company.oib}` : ''),
+          ),
+          e(View, { style: styles.invoiceInfo },
+            e(Text, { style: styles.label }, 'Broj računa:'),
+            e(Text, { style: styles.value }, invoice.broj_racuna),
+            e(Text, { style: styles.label }, 'Datum izdavanja:'),
+            e(Text, { style: styles.value }, formatDate(invoice.datum_izdavanja)),
+            e(Text, { style: styles.label }, 'Datum dospijeća:'),
+            e(Text, { style: styles.value }, formatDate(invoice.datum_dospijeca)),
+          ),
+        ),
+        e(View, { style: styles.section },
+          e(Text, { style: styles.label }, 'Klijent:'),
+          e(Text, null, `${invoice.klijent?.ime || ''} ${invoice.klijent?.prezime || ''}`),
+          invoice.klijent?.oib ? e(Text, null, `OIB: ${invoice.klijent.oib}`) : null,
+          invoice.klijent?.adresa ? e(Text, null, invoice.klijent.adresa) : null,
+          invoice.klijent?.grad ? e(Text, null, invoice.klijent.grad) : null,
+        ),
+        e(View, { style: [styles.table, styles.tableHeader] },
+          e(Text, { style: styles.col1 }, 'Naziv'),
+          e(Text, { style: styles.col2 }, 'Količina'),
+          e(Text, { style: styles.col3 }, 'Cijena'),
+          e(Text, { style: styles.col4 }, 'PDV %'),
+          e(Text, { style: styles.col5 }, 'Ukupno'),
+        ),
+        ...stavke.map((item: any, i: number) =>
+          e(View, { style: styles.tableRow, key: i },
+            e(Text, { style: styles.col1 }, item.naziv || ''),
+            e(Text, { style: styles.col2 }, String(item.kolicina || 0)),
+            e(Text, { style: styles.col3 }, `${Number(item.cijena || 0).toFixed(2)} €`),
+            e(Text, { style: styles.col4 }, `${item.pdv_stopa || 25}%`),
+            e(Text, { style: styles.col5 }, `${Number(item.ukupno || 0).toFixed(2)} €`),
+          )
+        ),
+        e(View, { style: styles.totals },
+          e(View, { style: styles.totalRow },
+            e(Text, { style: styles.totalLabel }, 'Ukupno bez PDV:'),
+            e(Text, { style: styles.totalValue }, `${Number(invoice.ukupno_bez_pdv || 0).toFixed(2)} €`),
+          ),
+          e(View, { style: styles.totalRow },
+            e(Text, { style: styles.totalLabel }, `PDV (${invoice.pdv_posto || 25}%):`),
+            e(Text, { style: styles.totalValue }, `${Number(invoice.pdv_iznos || 0).toFixed(2)} €`),
+          ),
+          e(View, { style: [styles.totalRow, styles.grandTotal] },
+            e(Text, { style: styles.totalLabel }, 'UKUPNO:'),
+            e(Text, { style: styles.totalValue }, `${Number(invoice.ukupno_s_pdv || 0).toFixed(2)} €`),
+          ),
+        ),
+        invoice.napomena ? e(View, { style: styles.note },
+          e(Text, { style: styles.label }, 'Napomena:'),
+          e(Text, null, invoice.napomena),
+        ) : null,
+      )
+    );
 
-            // Client info
-            View({ style: styles.section, children: [
-              Text({ style: styles.label, children: ['Klijent:'] }),
-              Text({ children: [`${invoice.klijent?.ime || ''} ${invoice.klijent?.prezime || ''}`] }),
-              Text({ children: [invoice.klijent?.oib ? `OIB: ${invoice.klijent.oib}` : ''] }),
-              Text({ children: [invoice.klijent?.adresa || ''] }),
-              Text({ children: [invoice.klijent?.grad || ''] }),
-            ]}),
+    const pdfBuffer = await renderToBuffer(element);
 
-            // Table header
-            View({ style: [styles.table, styles.tableHeader], children: [
-              Text({ style: styles.col1, children: ['Naziv'] }),
-              Text({ style: styles.col2, children: ['Količina'] }),
-              Text({ style: styles.col3, children: ['Cijena'] }),
-              Text({ style: styles.col4, children: ['PDV %'] }),
-              Text({ style: styles.col5, children: ['Ukupno'] }),
-            ]}),
-
-            // Table rows
-            ...stavke.map((item: any) =>
-              View({ style: styles.tableRow, children: [
-                Text({ style: styles.col1, children: [item.naziv || ''] }),
-                Text({ style: styles.col2, children: [String(item.kolicina || 0)] }),
-                Text({ style: styles.col3, children: [`${Number(item.cijena || 0).toFixed(2)} €`] }),
-                Text({ style: styles.col4, children: [`${item.pdv_stopa || 25}%`] }),
-                Text({ style: styles.col5, children: [`${Number(item.ukupno || 0).toFixed(2)} €`] }),
-              ]})
-            ),
-
-            // Totals
-            View({ style: styles.totals, children: [
-              View({ style: styles.totalRow, children: [
-                Text({ style: styles.totalLabel, children: ['Ukupno bez PDV:'] }),
-                Text({ style: styles.totalValue, children: [`${Number(invoice.ukupno_bez_pdv || 0).toFixed(2)} €`] }),
-              ]}),
-              View({ style: styles.totalRow, children: [
-                Text({ style: styles.totalLabel, children: [`PDV (${invoice.pdv_posto || 25}%):`] }),
-                Text({ style: styles.totalValue, children: [`${Number(invoice.pdv_iznos || 0).toFixed(2)} €`] }),
-              ]}),
-              View({ style: [styles.totalRow, styles.grandTotal], children: [
-                Text({ style: styles.totalLabel, children: ['UKUPNO:'] }),
-                Text({ style: styles.totalValue, children: [`${Number(invoice.ukupno_s_pdv || 0).toFixed(2)} €`] }),
-              ]}),
-            ]}),
-
-            // Footer
-            invoice.napomena ? View({ style: { marginTop: 40 }, children: [
-              Text({ style: styles.label, children: ['Napomena:'] }),
-              Text({ children: [invoice.napomena] }),
-            ]}) : null,
-          ],
-        }),
-      ],
-    });
-
-    // Render PDF to buffer
-    const pdfBuffer = await renderToBuffer(invoiceElement);
-
-    // Return PDF response
     return new Response(pdfBuffer, {
       status: 200,
       headers: {
         'Content-Type': 'application/pdf',
-        'Content-Disposition': `attachment; filename="invoice-${invoice.broj_racuna}.pdf"`,
+        'Content-Disposition': `attachment; filename="racun-${invoice.broj_racuna}.pdf"`,
         'Cache-Control': 'no-store',
       },
     });
