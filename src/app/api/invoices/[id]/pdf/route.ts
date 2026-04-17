@@ -221,10 +221,12 @@ export async function GET(
     const pdfBuffer = await renderToBuffer(invoiceElement);
 
     // Return PDF response
-    return new NextResponse(new Uint8Array(pdfBuffer), {
+    return new Response(pdfBuffer, {
+      status: 200,
       headers: {
         'Content-Type': 'application/pdf',
         'Content-Disposition': `attachment; filename="invoice-${invoice.broj_racuna}.pdf"`,
+        'Cache-Control': 'no-store',
       },
     });
   } catch (error) {

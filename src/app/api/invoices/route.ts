@@ -37,12 +37,14 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const session = await auth();
+    console.log('[POST /api/invoices] session:', JSON.stringify(session));
     if (!session?.user?.companyId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const companyId = session.user.companyId;
     const body = await request.json();
+    console.log('[POST /api/invoices] body:', JSON.stringify(body));
 
     if (!body.klijent_id || !body.broj_racuna) {
       return NextResponse.json({ error: "Klijent i broj računa su obavezni" }, { status: 400 });

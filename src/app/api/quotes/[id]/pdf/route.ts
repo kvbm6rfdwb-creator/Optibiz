@@ -209,10 +209,12 @@ export async function GET(
     const pdfBuffer = await renderToBuffer(quoteElement);
 
     // Return PDF response
-    return new NextResponse(new Uint8Array(pdfBuffer), {
+    return new Response(pdfBuffer, {
+      status: 200,
       headers: {
         'Content-Type': 'application/pdf',
         'Content-Disposition': `attachment; filename="quote-${quote.broj_ponude}.pdf"`,
+        'Cache-Control': 'no-store',
       },
     });
   } catch (error) {
