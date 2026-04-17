@@ -25,8 +25,9 @@ export async function GET(
     console.log('STEP 3: Got ID:', id);
 
     // Fetch invoice with related data
+    // Try by UUID first, then by invoice number (broj_racuna)
     console.log('STEP 4: Fetching invoice...');
-    const invoice = await prisma.invoice.findFirst({
+    let invoice = await prisma.invoice.findFirst({
       where: {
         id,
         company_id: session.user.companyId,
@@ -36,6 +37,21 @@ export async function GET(
         company: true,
       },
     });
+
+    // If not found by UUID, try by invoice number
+    if (!invoice) {
+      console.log('STEP 4a: Not found by UUID, trying broj_racuna...');
+      invoice = await prisma.invoice.findFirst({
+        where: {
+          broj_racuna: id,
+          company_id: session.user.companyId,
+        },
+        include: {
+          klijent: true,
+          company: true,
+        },
+      });
+    }
 
     console.log('STEP 5: Invoice fetched:', invoice ? invoice.broj_racuna : 'NOT FOUND');
     if (!invoice) {
