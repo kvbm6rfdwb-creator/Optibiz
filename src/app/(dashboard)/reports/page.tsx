@@ -113,10 +113,12 @@ export default async function ReportsPage() {
   let thisMonthRevenue: any = { _sum: { ukupno_s_pdv: null } };
   let lastMonthRevenue: any = { _sum: { ukupno_s_pdv: null } };
   let thisYearRevenue: any = { _sum: { ukupno_s_pdv: null } };
+  let outstandingInvoices: any = { _sum: { ukupno_s_pdv: null } };
   let invoiceStats: any[] = [];
   let totalInvoices = 0;
   let topClients: any[] = [];
   let totalClients = 0;
+  let newClientsThisMonth = 0;
   let taskStats = [0, 0, 0];
   let totalQuotes = 0;
   let thisMonthCash: any = { _sum: { ukupno: null } };
@@ -124,6 +126,9 @@ export default async function ReportsPage() {
   let chartData: { month: string; revenue: number }[] = [];
   let hasError = false;
   let errorMessage = '';
+
+  // Quote stats array
+  let quoteStats: any[] = [];
 
   try {
     // Fetch all data in parallel with individual error handling
@@ -158,6 +163,18 @@ export default async function ReportsPage() {
         _sum: { ukupno_s_pdv: true },
       }),
 
+      // Outstanding (sent/overdue invoices)
+      prisma.invoice.aggregate({
+        where: {
+          company_id: companyId,
+          OR: [
+            { status: 'sent' },
+            { status: 'overdue' }
+          ],
+        },
+        _sum: { ukupno_s_pdv: true },
+      }),
+
       // Invoice counts by status
       prisma.invoice.groupBy({
         by: ['status'],
@@ -180,6 +197,14 @@ export default async function ReportsPage() {
       // Total clients
       prisma.client.count({ where: { company_id: companyId } }),
 
+      // New clients this month
+      prisma.client.count({
+        where: {
+          company_id: companyId,
+          created_at: { gte: startOfMonth, lte: endOfMonth },
+        },
+      }),
+
       // Task statistics
       Promise.all([
         prisma.task.count({ where: { company_id: companyId } }),
@@ -193,8 +218,12 @@ export default async function ReportsPage() {
         }),
       ]),
 
-      // Total quotes
-      prisma.quote.count({ where: { company_id: companyId } }),
+      // Quote counts by status
+      prisma.quote.groupBy({
+        by: ['status'],
+        where: { company_id: companyId },
+        _count: { id: true },
+      }),
 
       // This month cash register total
       prisma.cashTransaction.aggregate({
@@ -210,13 +239,16 @@ export default async function ReportsPage() {
     if (results[0].status === 'fulfilled') thisMonthRevenue = results[0].value;
     if (results[1].status === 'fulfilled') lastMonthRevenue = results[1].value;
     if (results[2].status === 'fulfilled') thisYearRevenue = results[2].value;
-    if (results[3].status === 'fulfilled') invoiceStats = results[3].value;
-    if (results[4].status === 'fulfilled') totalInvoices = results[4].value;
-    if (results[5].status === 'fulfilled') topClients = results[5].value;
-    if (results[6].status === 'fulfilled') totalClients = results[6].value;
-    if (results[7].status === 'fulfilled') taskStats = results[7].value;
-    if (results[8].status === 'fulfilled') totalQuotes = results[8].value;
-    if (results[9].status === 'fulfilled') thisMonthCash = results[9].value;
+    if (results[3].status === 'fulfilled') outstandingInvoices = results[3].value;
+    if (results[4].status === 'fulfilled') invoiceStats = results[4].value;
+    if (results[5].status === 'fulfilled') totalInvoices = results[5].value;
+    if (results[6].status === 'fulfilled') topClients = results[6].value;
+    if (results[7].status === 'fulfilled') totalClients = results[7].value;
+    if (results[8].status === 'fulfilled') newClientsThisMonth = results[8].value;
+    if (results[9].status === 'fulfilled') taskStats = results[9].value;
+    if (results[10].status === 'fulfilled') quoteStats = results[10].value;
+    const totalQuotes = quoteStats.reduce((sum, q) => sum + q._count.id, 0);
+    if (results[11].status === 'fulfilled') thisMonthCash = results[11].value;
 
     // Check if any query failed
     const failedQueries = results.filter(r => r.status === 'rejected');
@@ -292,6 +324,37 @@ export default async function ReportsPage() {
     invoiceStatusCounts[stat.status as keyof typeof invoiceStatusCounts] = stat._count.id;
   });
 
+  // Quote status counts
+  const quoteStatusCounts = {
+    draft: 0,
+    sent: 0,
+    accepted: 0,
+    rejected: 0,
+  };
+  quoteStats.forEach((stat) => {
+    quoteStatusCounts[stat.status as keyof typeof quoteStatusCounts] = stat._count.id;
+  });
+
+  // Fetch recent invoices
+  let recentInvoices: any[] = [];
+  try {
+    recentInvoices = await prisma.invoice.findMany({
+      where: { company_id: companyId },
+      orderBy: { created_at: 'desc' },
+      take: 5,
+      include: {
+        klijent: {
+          select: {
+            ime: true,
+            prezime: true,
+          },
+        },
+      },
+    });
+  } catch (e) {
+    console.error('Failed to fetch recent invoices:', e);
+  }
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -305,30 +368,33 @@ export default async function ReportsPage() {
       {/* Quick Stats KPI Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <KPICard
-          title="Ukupno klijenata"
-          value={totalClients.toString()}
-          icon={Users}
+          title="Ukupno prihodi"
+          value={formatCurrency(Number(thisYearRevenue._sum.ukupno_s_pdv || 0))}
+          subtitle="Ova godina"
+          icon={TrendingUp}
           color="bg-blue-500"
         />
         <KPICard
-          title="Ukupno računa"
-          value={totalInvoices.toString()}
-          subtitle={`${invoiceStatusCounts.paid} plaćenih`}
-          icon={FileText}
+          title="Ovaj mjesec"
+          value={formatCurrency(thisMonthAmount)}
+          trend={`${revenueChange}%`}
+          trendUp={revenueTrendUp}
+          icon={DollarSign}
           color="bg-emerald-500"
         />
         <KPICard
-          title="Ukupno ponuda"
-          value={totalQuotes.toString()}
-          icon={CheckCircle}
-          color="bg-purple-500"
+          title="Neplaćeno"
+          value={formatCurrency(Number(outstandingInvoices._sum.ukupno_s_pdv || 0))}
+          subtitle={`${invoiceStatusCounts.sent + invoiceStatusCounts.overdue} računa`}
+          icon={FileText}
+          color="bg-amber-500"
         />
         <KPICard
-          title="Aktivni zadaci"
-          value={activeTasks.toString()}
-          subtitle={`${overdueTasks} zakašnjelih`}
-          icon={Clock}
-          color={overdueTasks > 0 ? 'bg-red-500' : 'bg-amber-500'}
+          title="Ukupno klijenata"
+          value={totalClients.toString()}
+          subtitle={`${newClientsThisMonth} novih ovaj mjesec`}
+          icon={Users}
+          color="bg-purple-500"
         />
       </div>
 
@@ -468,6 +534,92 @@ export default async function ReportsPage() {
           )}
         </Card>
       </div>
+
+      {/* Quote Conversion Rate */}
+      <Card className="p-6">
+        <h2 className="text-lg font-semibold text-slate-900 mb-4 flex items-center space-x-2">
+          <CheckCircle className="w-5 h-5 text-blue-600" />
+          <span>Pretvorba Ponuda</span>
+        </h2>
+        
+        {(() => {
+          const accepted = quoteStatusCounts.accepted || 0;
+          const rejected = quoteStatusCounts.rejected || 0;
+          const conversionRate = accepted + rejected > 0 ? (accepted / (accepted + rejected)) * 100 : 0;
+          
+          return (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="text-center flex-1">
+                  <p className="text-3xl font-bold text-emerald-600">{accepted}</p>
+                  <p className="text-sm text-slate-500">Prihvaćene</p>
+                </div>
+                <div className="text-center px-4">
+                  <p className="text-2xl font-bold text-slate-900">{conversionRate.toFixed(1)}%</p>
+                  <p className="text-xs text-slate-500">Stopa pretvorbe</p>
+                </div>
+                <div className="text-center flex-1">
+                  <p className="text-3xl font-bold text-red-600">{rejected}</p>
+                  <p className="text-sm text-slate-500">Odbijene</p>
+                </div>
+              </div>
+              
+              <div className="h-4 bg-slate-100 rounded-full overflow-hidden flex">
+                <div 
+                  className="h-full bg-emerald-500 transition-all duration-500"
+                  style={{ width: `${conversionRate}%` }}
+                />
+                <div 
+                  className="h-full bg-red-500 transition-all duration-500"
+                  style={{ width: `${100 - conversionRate}%` }}
+                />
+              </div>
+            </div>
+          );
+        })()}
+      </Card>
+
+      {/* Recent Invoices */}
+      <Card className="p-6">
+        <h2 className="text-lg font-semibold text-slate-900 mb-4 flex items-center space-x-2">
+          <FileText className="w-5 h-5 text-blue-600" />
+          <span>Nedavni Računi</span>
+        </h2>
+        
+        <div className="space-y-3">
+          {recentInvoices.length === 0 ? (
+            <div className="text-center py-8 text-slate-500">
+              <FileText className="w-12 h-12 text-slate-300 mx-auto mb-3" />
+              <p>Nema računa</p>
+            </div>
+          ) : (
+            recentInvoices.map((invoice) => (
+              <div key={invoice.id} className="flex items-center justify-between p-3 bg-slate-50 rounded-lg">
+                <div>
+                  <p className="font-medium text-slate-900">{invoice.broj_racuna}</p>
+                  <p className="text-xs text-slate-500">{invoice.clientName}</p>
+                </div>
+                <div className="text-right">
+                  <p className="font-semibold text-slate-900">{formatCurrency(Number(invoice.ukupno_s_pdv || 0))}</p>
+                  <Badge 
+                    variant={invoice.status === 'paid' ? 'secondary' : invoice.status === 'overdue' ? 'danger' : 'default'}
+                    className={
+                      invoice.status === 'paid' ? 'bg-emerald-100 text-emerald-700' :
+                      invoice.status === 'overdue' ? 'bg-red-100 text-red-700' :
+                      'bg-blue-100 text-blue-700'
+                    }
+                  >
+                    {invoice.status === 'paid' ? 'Plaćeno' :
+                     invoice.status === 'overdue' ? 'Dospjelo' :
+                     invoice.status === 'sent' ? 'Poslano' :
+                     invoice.status === 'draft' ? 'Nacrt' : 'Otkazano'}
+                  </Badge>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </Card>
 
       {/* Task Summary */}
       <Card className="p-6">
