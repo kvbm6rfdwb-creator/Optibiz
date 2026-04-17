@@ -476,13 +476,13 @@ export default function InvoicesPage() {
     };
   }, [companyInvoices]);
 
-  const handleCreateInvoice = (data: InvoiceCreateInput) => {
+  const handleCreateInvoice = async (data: InvoiceCreateInput) => {
     try {
-      createInvoice(data);
+      await createInvoice(data);
       toast.success('Račun kreiran');
       setIsAddModalOpen(false);
-    } catch {
-      toast.error('Greška pri kreiranju računa. Pokušaj ponovo.');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Greška pri kreiranju računa. Pokušaj ponovo.');
     }
   };
 
