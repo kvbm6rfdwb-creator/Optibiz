@@ -46,8 +46,18 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     console.log('[POST /api/invoices] body:', JSON.stringify(body));
 
-    if (!body.klijent_id || !body.broj_racuna) {
-      return NextResponse.json({ error: "Klijent i broj računa su obavezni" }, { status: 400 });
+    if (!body.klijent_id) {
+      return NextResponse.json({ error: "Klijent je obavezan" }, { status: 400 });
+    }
+
+    // Auto-generate invoice number if not provided
+    let broj_racuna = body.broj_racuna;
+    if (!broj_racuna) {
+      const year = new Date().getFullYear();
+      const count = await prisma.invoice.count({
+        where: { company_id: companyId }
+      });
+      broj_racuna = `INV-${year}-${String(count + 1).padStart(4, '0')}`;
     }
 
     // Calculate totals from stavke (line items)
@@ -68,7 +78,7 @@ export async function POST(request: NextRequest) {
       data: {
         company_id: companyId,
         klijent_id: body.klijent_id,
-        broj_racuna: body.broj_racuna,
+        broj_racuna: broj_racuna,
         datum_izdavanja: body.datum_izdavanja ? new Date(body.datum_izdavanja) : new Date(),
         datum_dospijeca: body.datum_dospijeca ? new Date(body.datum_dospijeca) : null,
         stavke: stavke,
