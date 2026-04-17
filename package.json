@@ -13,6 +13,7 @@
     "@auth/prisma-adapter": "^2.11.1",
     "@prisma/adapter-pg": "^7.7.0",
     "@prisma/client": "^7.7.0",
+    "@react-pdf/renderer": "^3.4.5",
     "@types/bcryptjs": "^2.4.6",
     "ai": "^6.0.158",
     "bcryptjs": "^3.0.3",
