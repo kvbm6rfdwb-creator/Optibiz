@@ -11,14 +11,19 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    console.log('STEP 1: Entering PDF route');
     const session = await auth();
+    console.log('STEP 2: Auth completed, session:', session ? 'exists' : 'null');
     if (!session?.user?.companyId) {
+      console.log('STEP 2a: Unauthorized - no companyId');
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
     const { id } = await params;
+    console.log('STEP 3: Got ID:', id);
 
     // Fetch invoice with related data
+    console.log('STEP 4: Fetching invoice...');
     const invoice = await prisma.invoice.findFirst({
       where: {
         id,
@@ -30,16 +35,21 @@ export async function GET(
       },
     });
 
+    console.log('STEP 5: Invoice fetched:', invoice ? invoice.broj_racuna : 'NOT FOUND');
     if (!invoice) {
+      console.log('STEP 5a: Invoice not found, returning 404');
       return NextResponse.json({ error: 'Invoice not found' }, { status: 404 });
     }
 
     // Parse stavke from JSON
     const stavke = Array.isArray(invoice.stavke) ? invoice.stavke : [];
+    console.log('STEP 6: Parsed stavke, count:', stavke.length);
 
     // Dynamically import @react-pdf/renderer and React to avoid bundling issues
+    console.log('STEP 7: Importing React and @react-pdf/renderer...');
     const React = await import('react');
     const { renderToBuffer, Document, Page, View, Text, StyleSheet } = await import('@react-pdf/renderer');
+    console.log('STEP 8: Imports successful');
 
     const styles = StyleSheet.create({
       page: { padding: 40, fontSize: 10, fontFamily: 'Helvetica' },
@@ -130,16 +140,16 @@ export async function GET(
       )
     );
 
+    console.log('STEP 9: Calling renderToBuffer...');
     let pdfBuffer = await renderToBuffer(element);
-    console.log('pdfBuffer type:', typeof pdfBuffer, Buffer.isBuffer(pdfBuffer));
-    console.log('Returning PDF buffer, size:', pdfBuffer?.length, 'bytes');
+    console.log('STEP 10: renderToBuffer completed, buffer type:', typeof pdfBuffer, 'isBuffer:', Buffer.isBuffer(pdfBuffer), 'size:', pdfBuffer?.length);
 
     // Ensure pdfBuffer is a proper Buffer
     if (!Buffer.isBuffer(pdfBuffer)) {
       pdfBuffer = Buffer.from(pdfBuffer);
     }
 
-    console.log('SUCCESS: Returning PDF with filename:', `racun-${invoice.broj_racuna}.pdf`);
+    console.log('STEP 11: SUCCESS - Returning PDF with filename:', `racun-${invoice.broj_racuna}.pdf`);
     return new Response(pdfBuffer, {
       status: 200,
       headers: {
