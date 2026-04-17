@@ -2,6 +2,8 @@
 // @ts-nocheck
 export const runtime = 'nodejs';
 
+console.log('[MODULE LOAD] Invoice PDF route file loaded');
+
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { auth } from '@/lib/auth';
