@@ -12,12 +12,14 @@ import {
 } from 'lucide-react';
 
 // Helper to format currency
-const formatCurrency = (amount: number) => {
+function formatCurrency(amount: number | string | null | undefined) {
+  const num = typeof amount === 'string' ? parseFloat(amount) : amount;
+  if (num === null || num === undefined || isNaN(num)) return '0,00 €';
   return new Intl.NumberFormat('hr-HR', {
     style: 'currency',
-    currency: 'HRK',
+    currency: 'EUR',
     minimumFractionDigits: 2,
-  }).format(amount);
+  }).format(num);
 };
 
 // Helper to get month name
@@ -507,7 +509,7 @@ export default async function ReportsPage() {
             <div className="space-y-3">
               {topClients.map((client, index) => {
                 const clientDetail = clientsDetails.find((c) => c.id === client.klijent_id);
-                const clientName = `${clientDetail?.ime || ''} ${clientDetail?.prezime || ''}`.trim() || 'Nepoznati klijent';
+                const clientName = `${(clientDetail?.ime || '').trim()} ${(clientDetail?.prezime || '').trim()}`.trim() || 'Nepoznati klijent';
 
                 return (
                   <div key={client.klijent_id} className="flex items-center justify-between p-3 bg-slate-50 rounded-lg">
@@ -565,14 +567,20 @@ export default async function ReportsPage() {
               </div>
               
               <div className="h-4 bg-slate-100 rounded-full overflow-hidden flex">
-                <div 
-                  className="h-full bg-emerald-500 transition-all duration-500"
-                  style={{ width: `${conversionRate}%` }}
-                />
-                <div 
-                  className="h-full bg-red-500 transition-all duration-500"
-                  style={{ width: `${100 - conversionRate}%` }}
-                />
+                {accepted + rejected === 0 ? (
+                  <div className="h-full bg-slate-300 w-full" />
+                ) : (
+                  <>
+                    <div 
+                      className="h-full bg-emerald-500 transition-all duration-500"
+                      style={{ width: `${conversionRate}%` }}
+                    />
+                    <div 
+                      className="h-full bg-red-500 transition-all duration-500"
+                      style={{ width: `${100 - conversionRate}%` }}
+                    />
+                  </>
+                )}
               </div>
             </div>
           );

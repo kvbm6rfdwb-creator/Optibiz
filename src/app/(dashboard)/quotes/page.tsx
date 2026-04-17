@@ -245,7 +245,7 @@ function QuoteModal({
                         </select>
                       </td>
                       <td className="px-4 py-2 text-right font-medium">
-                        {item.total.toFixed(2)} kn
+                        €{item.total.toFixed(2)}
                       </td>
                       <td className="px-4 py-2">
                         <button
@@ -268,15 +268,15 @@ function QuoteModal({
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
                 <span className="text-slate-600">Međuzbroj:</span>
-                <span className="font-medium">{subtotal.toFixed(2)} kn</span>
+                <span className="font-medium">€{subtotal.toFixed(2)}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-600">PDV:</span>
-                <span className="font-medium">{vat_total.toFixed(2)} kn</span>
+                <span className="font-medium">€{vat_total.toFixed(2)}</span>
               </div>
               <div className="flex justify-between text-lg font-bold pt-2 border-t border-slate-200">
                 <span>UKUPNO:</span>
-                <span>{total.toFixed(2)} kn</span>
+                <span>€{total.toFixed(2)}</span>
               </div>
             </div>
           </div>
@@ -543,7 +543,7 @@ function QuotesPage() {
         </Card>
         <Card className="p-4">
           <p className="text-sm text-slate-500">Ukupna vrijednost</p>
-          <p className="text-xl font-bold">{stats.totalValue.toFixed(2)} kn</p>
+          <p className="text-xl font-bold">€{stats.totalValue.toFixed(2)}</p>
         </Card>
       </div>
 
@@ -619,7 +619,7 @@ function QuotesPage() {
                       </div>
                     </div>
                     <div className="text-right">
-                      <p className="font-bold text-slate-900">{quote.total.toFixed(2)} kn</p>
+                      <p className="font-bold text-slate-900">€{quote.total.toFixed(2)}</p>
                       <span className={`inline-block px-2 py-0.5 rounded text-xs ${statusConfig[quote.status].bg} ${statusConfig[quote.status].color}`}>
                         {statusConfig[quote.status].label}
                       </span>
