@@ -147,25 +147,103 @@ export async function GET(
 </body>
 </html>`;
 
-    // Generate PDF using Puppeteer
-    const puppeteer = await import('puppeteer-core');
-    const chromium = await import('@sparticuz/chromium-min');
+    // Generate PDF using pdfmake (pure JS, no binary dependencies)
+    const pdfMake = await import('pdfmake/build/pdfmake');
+    const pdfFonts = await import('pdfmake/build/vfs_fonts');
+    
+    pdfMake.default.vfs = pdfFonts.default.vfs;
 
-    const browser = await puppeteer.launch({
-      args: chromium.args,
-      executablePath: await chromium.executablePath(),
-      headless: chromium.headless,
+    const docDefinition = {
+      content: [
+        {
+          columns: [
+            {
+              stack: [
+                { text: 'Račun', style: 'title' },
+                { text: invoice.company?.name || '' },
+                invoice.company?.oib ? { text: `OIB: ${invoice.company.oib}` } : {},
+              ],
+              width: '*',
+            },
+            {
+              stack: [
+                { text: 'Broj računa:', style: 'label' },
+                { text: invoice.broj_racuna, style: 'value' },
+                { text: 'Datum izdavanja:', style: 'label' },
+                { text: formatDate(invoice.datum_izdavanja), style: 'value' },
+                { text: 'Datum dospijeća:', style: 'label' },
+                { text: formatDate(invoice.datum_dospijeca), style: 'value' },
+              ],
+              width: '*',
+              alignment: 'right',
+            },
+          ],
+          margin: [0, 0, 0, 20],
+        },
+        {
+          stack: [
+            { text: 'Klijent:', style: 'label' },
+            { text: `${invoice.klijent?.ime || ''} ${invoice.klijent?.prezime || ''}` },
+            invoice.klijent?.oib ? { text: `OIB: ${invoice.klijent.oib}` } : {},
+            invoice.klijent?.adresa ? { text: invoice.klijent.adresa } : {},
+            invoice.klijent?.grad ? { text: invoice.klijent.grad } : {},
+          ],
+          margin: [0, 0, 0, 20],
+        },
+        {
+          table: {
+            headerRows: 1,
+            widths: ['*', 'auto', 'auto', 'auto', 'auto'],
+            body: [
+              [
+                { text: 'Naziv', style: 'tableHeader' },
+                { text: 'Količina', style: 'tableHeader', alignment: 'center' },
+                { text: 'Cijena', style: 'tableHeader', alignment: 'right' },
+                { text: 'PDV %', style: 'tableHeader', alignment: 'center' },
+                { text: 'Ukupno', style: 'tableHeader', alignment: 'right' },
+              ],
+              ...stavke.map(item => [
+                item.naziv || '',
+                { text: String(item.kolicina || 0), alignment: 'center' },
+                { text: `${Number(item.cijena || 0).toFixed(2)} €`, alignment: 'right' },
+                { text: `${item.pdv_stopa || 25}%`, alignment: 'center' },
+                { text: `${Number(item.ukupno || 0).toFixed(2)} €`, alignment: 'right' },
+              ]),
+            ],
+          },
+          margin: [0, 10, 0, 20],
+        },
+        {
+          stack: [
+            { text: `Ukupno bez PDV: ${Number(invoice.ukupno_bez_pdv || 0).toFixed(2)} €`, alignment: 'right' },
+            { text: `PDV (${invoice.pdv_posto || 25}%): ${Number(invoice.pdv_iznos || 0).toFixed(2)} €`, alignment: 'right' },
+            { text: `UKUPNO: ${Number(invoice.ukupno_s_pdv || 0).toFixed(2)} €`, alignment: 'right', style: 'grandTotal' },
+          ],
+          margin: [0, 10, 0, 0],
+        },
+        invoice.napomena ? {
+          stack: [
+            { text: 'Napomena:', style: 'label', margin: [0, 20, 0, 5] },
+            { text: invoice.napomena },
+          ],
+        } : {},
+      ],
+      styles: {
+        title: { fontSize: 24, bold: true, margin: [0, 0, 0, 10] },
+        label: { bold: true, margin: [0, 5, 0, 2] },
+        value: { margin: [0, 0, 0, 5] },
+        tableHeader: { bold: true, fillColor: '#f0f0f0' },
+        grandTotal: { bold: true, fontSize: 14, margin: [0, 5, 0, 0] },
+      },
+      defaultStyle: { fontSize: 12 },
+    };
+
+    const pdfDoc = pdfMake.default.createPdf(docDefinition);
+    const pdfBuffer = await new Promise<Buffer>((resolve, reject) => {
+      pdfDoc.getBuffer((buffer: Buffer) => {
+        resolve(buffer);
+      });
     });
-
-    const page = await browser.newPage();
-    await page.setContent(html, { waitUntil: 'networkidle0' });
-
-    const pdfBuffer = await page.pdf({
-      format: 'A4',
-      printBackground: true,
-    });
-
-    await browser.close();
 
     return new Response(pdfBuffer, {
       status: 200,

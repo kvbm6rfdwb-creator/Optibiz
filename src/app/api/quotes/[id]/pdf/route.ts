@@ -138,25 +138,101 @@ export async function GET(
 </body>
 </html>`;
 
-    // Generate PDF using Puppeteer
-    const puppeteer = await import('puppeteer-core');
-    const chromium = await import('@sparticuz/chromium-min');
+    // Generate PDF using pdfmake (pure JS, no binary dependencies)
+    const pdfMake = await import('pdfmake/build/pdfmake');
+    const pdfFonts = await import('pdfmake/build/vfs_fonts');
+    
+    pdfMake.default.vfs = pdfFonts.default.vfs;
 
-    const browser = await puppeteer.launch({
-      args: chromium.args,
-      executablePath: await chromium.executablePath(),
-      headless: chromium.headless,
+    const docDefinition = {
+      content: [
+        {
+          columns: [
+            {
+              stack: [
+                { text: 'Ponuda', style: 'title' },
+                { text: quote.company?.name || '' },
+                quote.company?.oib ? { text: `OIB: ${quote.company.oib}` } : {},
+              ],
+              width: '*',
+            },
+            {
+              stack: [
+                { text: 'Broj ponude:', style: 'label' },
+                { text: quote.broj_ponude, style: 'value' },
+                { text: 'Datum:', style: 'label' },
+                { text: formatDate(quote.datum), style: 'value' },
+                { text: 'Rok valjanosti:', style: 'label' },
+                { text: formatDate(quote.rok_valjanosti), style: 'value' },
+              ],
+              width: '*',
+              alignment: 'right',
+            },
+          ],
+          margin: [0, 0, 0, 20],
+        },
+        {
+          stack: [
+            { text: 'Klijent:', style: 'label' },
+            { text: `${quote.klijent?.ime || ''} ${quote.klijent?.prezime || ''}` },
+            quote.klijent?.oib ? { text: `OIB: ${quote.klijent.oib}` } : {},
+            quote.klijent?.adresa ? { text: quote.klijent.adresa } : {},
+            quote.klijent?.grad ? { text: quote.klijent.grad } : {},
+          ],
+          margin: [0, 0, 0, 20],
+        },
+        {
+          table: {
+            headerRows: 1,
+            widths: ['*', 'auto', 'auto', 'auto', 'auto'],
+            body: [
+              [
+                { text: 'Naziv', style: 'tableHeader' },
+                { text: 'Količina', style: 'tableHeader', alignment: 'center' },
+                { text: 'Cijena', style: 'tableHeader', alignment: 'right' },
+                { text: 'PDV %', style: 'tableHeader', alignment: 'center' },
+                { text: 'Ukupno', style: 'tableHeader', alignment: 'right' },
+              ],
+              ...stavke.map(item => [
+                item.naziv || '',
+                { text: String(item.kolicina || 0), alignment: 'center' },
+                { text: `${Number(item.cijena || 0).toFixed(2)} €`, alignment: 'right' },
+                { text: `${item.pdv_stopa || 25}%`, alignment: 'center' },
+                { text: `${Number(item.ukupno || 0).toFixed(2)} €`, alignment: 'right' },
+              ]),
+            ],
+          },
+          margin: [0, 10, 0, 20],
+        },
+        {
+          stack: [
+            { text: `UKUPNO: ${Number(quote.ukupno || 0).toFixed(2)} €`, alignment: 'right', style: 'grandTotal' },
+          ],
+          margin: [0, 10, 0, 0],
+        },
+        {
+          stack: [
+            { text: 'Status:', style: 'label', margin: [0, 20, 0, 5] },
+            { text: quote.status || 'draft' },
+          ],
+        },
+      ],
+      styles: {
+        title: { fontSize: 24, bold: true, margin: [0, 0, 0, 10] },
+        label: { bold: true, margin: [0, 5, 0, 2] },
+        value: { margin: [0, 0, 0, 5] },
+        tableHeader: { bold: true, fillColor: '#f0f0f0' },
+        grandTotal: { bold: true, fontSize: 14, margin: [0, 5, 0, 0] },
+      },
+      defaultStyle: { fontSize: 12 },
+    };
+
+    const pdfDoc = pdfMake.default.createPdf(docDefinition);
+    const pdfBuffer = await new Promise<Buffer>((resolve, reject) => {
+      pdfDoc.getBuffer((buffer: Buffer) => {
+        resolve(buffer);
+      });
     });
-
-    const page = await browser.newPage();
-    await page.setContent(html, { waitUntil: 'networkidle0' });
-
-    const pdfBuffer = await page.pdf({
-      format: 'A4',
-      printBackground: true,
-    });
-
-    await browser.close();
 
     return new Response(pdfBuffer, {
       status: 200,
