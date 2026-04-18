@@ -1,12 +1,10 @@
-// src/app/(dashboard)/page.tsx
-// Server Component dashboard with real data from Prisma
+'use client';
 
-import { redirect } from 'next/navigation';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { prisma } from '@/lib/prisma';
-import { auth } from '@/lib/auth';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
 import {
   Users,
   FileText,
@@ -15,135 +13,43 @@ import {
   Plus,
   ArrowRight,
   TrendingUp,
+  Euro,
+  Receipt,
+  Clock,
 } from 'lucide-react';
 
-// Types for dashboard data
-interface DashboardData {
-  clientCount: number;
-  invoiceCount: number;
-  invoiceRevenue: number;
-  pendingTasks: number;
-  todayAppointments: number;
+// Types
+interface DashboardStats {
+  revenue: {
+    total: number;
+    thisMonth: number;
+    outstanding: number;
+  };
+  counts: {
+    clients: number;
+    invoices: number;
+    unpaidInvoices: number;
+    quotes: number;
+    pendingTasks: number;
+  };
   recentInvoices: Array<{
     id: string;
     broj_racuna: string;
     status: string;
-    ukupno_s_pdv: number | unknown;
-    klijent: { ime: string; prezime: string } | null;
+    ukupno_s_pdv: number;
+    datum_izdavanja: string;
+    klijent: string;
   }>;
   recentClients: Array<{
     id: string;
-    ime: string;
-    prezime: string;
+    name: string;
     email: string | null;
-    telefon: string | null;
-    created_at: Date;
+    created_at: string;
   }>;
-  companyName: string;
-  featureFlags: Record<string, boolean>;
 }
 
-// Fetch dashboard data directly with Prisma
-async function getDashboardData(companyId: string): Promise<DashboardData> {
-  const now = new Date();
-  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-  const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const endOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-
-  // Parallel queries for performance
-  const [
-    clientCount,
-    invoiceStats,
-    pendingTasks,
-    todayAppointments,
-    recentInvoices,
-    recentClients,
-    company,
-  ] = await Promise.all([
-    // Total clients
-    prisma.client.count({
-      where: { company_id: companyId },
-    }),
-
-    // Invoices this month + revenue
-    prisma.invoice.aggregate({
-      where: {
-        company_id: companyId,
-        datum_izdavanja: { gte: startOfMonth },
-      },
-      _count: { id: true },
-      _sum: { ukupno_s_pdv: true },
-    }),
-
-    // Pending tasks (not done)
-    prisma.task.count({
-      where: {
-        company_id: companyId,
-        kolona: { not: 'done' },
-      },
-    }),
-
-    // Today's appointments
-    prisma.appointment.count({
-      where: {
-        company_id: companyId,
-        datum: {
-          gte: startOfDay,
-          lt: endOfDay,
-        },
-      },
-    }),
-
-    // Last 5 invoices
-    prisma.invoice.findMany({
-      where: { company_id: companyId },
-      orderBy: { created_at: 'desc' },
-      take: 5,
-      select: {
-        id: true,
-        broj_racuna: true,
-        status: true,
-        ukupno_s_pdv: true,
-        klijent: {
-          select: { ime: true, prezime: true },
-        },
-      },
-    }),
-
-    // Last 5 clients
-    prisma.client.findMany({
-      where: { company_id: companyId },
-      orderBy: { created_at: 'desc' },
-      take: 5,
-      select: {
-        id: true,
-        ime: true,
-        prezime: true,
-        email: true,
-        telefon: true,
-        created_at: true,
-      },
-    }),
-
-    // Company info
-    prisma.company.findUnique({
-      where: { id: companyId },
-      select: { name: true, feature_flags: true },
-    }),
-  ]);
-
-  return {
-    clientCount,
-    invoiceCount: invoiceStats._count.id,
-    invoiceRevenue: Number(invoiceStats._sum.ukupno_s_pdv || 0),
-    pendingTasks,
-    todayAppointments,
-    recentInvoices,
-    recentClients,
-    companyName: company?.name || '',
-    featureFlags: (company?.feature_flags as Record<string, boolean>) || {},
-  };
-}
+const formatAmount = (amount: number) =>
+  new Intl.NumberFormat('hr-HR', { style: 'currency', currency: 'EUR' }).format(amount);
 
 // Status badge helper
 function InvoiceStatusBadge({ status }: { status: string }) {
@@ -206,6 +112,24 @@ function KpiCard({
   return content;
 }
 
+// Skeleton Card for loading
+function SkeletonCard() {
+  return (
+    <Card className="h-full">
+      <CardContent className="p-6">
+        <div className="flex items-start justify-between">
+          <div className="space-y-2">
+            <Skeleton className="h-4 w-24" />
+            <Skeleton className="h-8 w-32" />
+            <Skeleton className="h-4 w-20" />
+          </div>
+          <Skeleton className="h-12 w-12 rounded-xl" />
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 // Empty State Component
 function EmptyState({ message }: { message: string }) {
   return (
@@ -215,15 +139,30 @@ function EmptyState({ message }: { message: string }) {
   );
 }
 
-// Main Dashboard Server Component
-export default async function DashboardPage() {
-  const session = await auth();
+// Main Dashboard Client Component
+export default function DashboardPage() {
+  const [stats, setStats] = useState<DashboardStats | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  if (!session?.user?.companyId) {
-    redirect('/login');
-  }
+  useEffect(() => {
+    const fetchDashboardData = async () => {
+      try {
+        const response = await fetch('/api/dashboard');
+        if (!response.ok) {
+          throw new Error('Failed to fetch dashboard data');
+        }
+        const data = await response.json();
+        setStats(data);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Unknown error');
+      } finally {
+        setLoading(false);
+      }
+    };
 
-  const data = await getDashboardData(session.user.companyId);
+    fetchDashboardData();
+  }, []);
 
   const today = new Date().toLocaleDateString('hr-HR', {
     weekday: 'long',
@@ -232,46 +171,83 @@ export default async function DashboardPage() {
     day: 'numeric',
   });
 
+  if (error) {
+    return (
+      <div className="p-6">
+        <div className="bg-red-50 border border-red-200 rounded-lg p-4 text-red-700">
+          <p className="font-medium">Greška pri učitavanju podataka</p>
+          <p className="text-sm">{error}</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">Dobrodošli, {data.companyName}!</h1>
+        <h1 className="text-2xl font-bold text-slate-900">Nadzorna ploča</h1>
         <p className="text-slate-500 mt-1 capitalize">{today}</p>
       </div>
 
       {/* Row 1: KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <KpiCard
-          title="Klijenti"
-          value={data.clientCount}
-          icon={Users}
-          color="bg-blue-500"
-          href="/clients"
-        />
-        <KpiCard
-          title="Računi (mjesec)"
-          value={data.invoiceCount}
-          subtitle={`${data.invoiceRevenue.toFixed(2).replace('.', ',')} €`}
-          icon={FileText}
-          color="bg-emerald-500"
-          href="/invoices"
-        />
-        <KpiCard
-          title="Zadaci"
-          value={data.pendingTasks}
-          subtitle="otvorenih"
-          icon={CheckSquare}
-          color="bg-purple-500"
-          href="/tasks"
-        />
-        <KpiCard
-          title="Termini (danas)"
-          value={data.todayAppointments}
-          icon={Calendar}
-          color="bg-orange-500"
-          href="/calendar"
-        />
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+        {loading ? (
+          <>
+            <SkeletonCard />
+            <SkeletonCard />
+            <SkeletonCard />
+            <SkeletonCard />
+            <SkeletonCard />
+            <SkeletonCard />
+          </>
+        ) : (
+          <>
+            <KpiCard
+              title="Ukupni prihodi"
+              value={formatAmount(stats?.revenue.total || 0)}
+              icon={Euro}
+              color="bg-emerald-500"
+              href="/invoices"
+            />
+            <KpiCard
+              title="Prihodi ovaj mjesec"
+              value={formatAmount(stats?.revenue.thisMonth || 0)}
+              icon={TrendingUp}
+              color="bg-blue-500"
+              href="/invoices"
+            />
+            <KpiCard
+              title="Neplaćeno"
+              value={formatAmount(stats?.revenue.outstanding || 0)}
+              subtitle={`${stats?.counts.unpaidInvoices || 0} računa`}
+              icon={Clock}
+              color="bg-orange-500"
+              href="/invoices"
+            />
+            <KpiCard
+              title="Klijenti"
+              value={stats?.counts.clients || 0}
+              icon={Users}
+              color="bg-purple-500"
+              href="/clients"
+            />
+            <KpiCard
+              title="Aktivni zadaci"
+              value={stats?.counts.pendingTasks || 0}
+              icon={CheckSquare}
+              color="bg-cyan-500"
+              href="/tasks"
+            />
+            <KpiCard
+              title="Ponude"
+              value={stats?.counts.quotes || 0}
+              icon={Receipt}
+              color="bg-pink-500"
+              href="/quotes"
+            />
+          </>
+        )}
       </div>
 
       {/* Row 2: Recent Invoices & Recent Clients */}
@@ -289,7 +265,18 @@ export default async function DashboardPage() {
               </Link>
             </CardHeader>
             <CardContent>
-              {data.recentInvoices.length === 0 ? (
+              {loading ? (
+                <div className="space-y-3">
+                  {[...Array(5)].map((_, i) => (
+                    <div key={i} className="flex items-center space-x-4">
+                      <Skeleton className="h-4 w-24" />
+                      <Skeleton className="h-4 w-32" />
+                      <Skeleton className="h-4 w-20 ml-auto" />
+                      <Skeleton className="h-6 w-16" />
+                    </div>
+                  ))}
+                </div>
+              ) : stats?.recentInvoices.length === 0 ? (
                 <EmptyState message="Nema računa. Kreirajte prvi račun!" />
               ) : (
                 <div className="overflow-x-auto">
@@ -311,16 +298,12 @@ export default async function DashboardPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {data.recentInvoices.map((invoice) => (
+                      {stats?.recentInvoices.map((invoice) => (
                         <tr key={invoice.id} className="border-b border-slate-100 last:border-0">
                           <td className="py-3 text-sm font-medium">{invoice.broj_racuna}</td>
-                          <td className="py-3 text-sm text-slate-600">
-                            {invoice.klijent
-                              ? `${invoice.klijent.ime} ${invoice.klijent.prezime}`
-                              : '-'}
-                          </td>
+                          <td className="py-3 text-sm text-slate-600">{invoice.klijent}</td>
                           <td className="py-3 text-sm text-right font-medium">
-                            {Number(invoice.ukupno_s_pdv).toFixed(2).replace('.', ',')} €
+                            {formatAmount(invoice.ukupno_s_pdv)}
                           </td>
                           <td className="py-3">
                             <InvoiceStatusBadge status={invoice.status} />
@@ -348,22 +331,30 @@ export default async function DashboardPage() {
               </Link>
             </CardHeader>
             <CardContent>
-              {data.recentClients.length === 0 ? (
+              {loading ? (
+                <div className="space-y-4">
+                  {[...Array(5)].map((_, i) => (
+                    <div key={i} className="flex items-start space-x-3">
+                      <Skeleton className="h-10 w-10 rounded-full" />
+                      <div className="space-y-2">
+                        <Skeleton className="h-4 w-32" />
+                        <Skeleton className="h-3 w-24" />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : stats?.recentClients.length === 0 ? (
                 <EmptyState message="Nema klijenata. Dodajte prvog klijenta!" />
               ) : (
                 <div className="space-y-4">
-                  {data.recentClients.map((client) => (
+                  {stats?.recentClients.map((client) => (
                     <div key={client.id} className="flex items-start space-x-3">
                       <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center flex-shrink-0">
                         <Users size={18} className="text-slate-400" />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium truncate">
-                          {client.ime} {client.prezime}
-                        </p>
-                        <p className="text-xs text-slate-500">
-                          {client.email || client.telefon || 'Nema kontakta'}
-                        </p>
+                        <p className="text-sm font-medium truncate">{client.name}</p>
+                        <p className="text-xs text-slate-500">{client.email || 'Nema emaila'}</p>
                         <p className="text-xs text-slate-400">
                           {new Date(client.created_at).toLocaleDateString('hr-HR')}
                         </p>
@@ -396,6 +387,13 @@ export default async function DashboardPage() {
             Novi račun
           </Link>
           <Link
+            href="/quotes?action=new"
+            className="inline-flex items-center px-4 py-2 bg-pink-600 text-white rounded-lg font-medium hover:bg-pink-700 transition-colors"
+          >
+            <Receipt size={18} className="mr-2" />
+            Nova ponuda
+          </Link>
+          <Link
             href="/calendar?action=new"
             className="inline-flex items-center px-4 py-2 bg-orange-600 text-white rounded-lg font-medium hover:bg-orange-700 transition-colors"
           >
@@ -404,38 +402,6 @@ export default async function DashboardPage() {
           </Link>
         </div>
       </div>
-
-      {/* Revenue Chart (if has invoices) */}
-      {data.invoiceRevenue > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center">
-              <TrendingUp size={20} className="mr-2 text-emerald-500" />
-              Promet ovaj mjesec
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-3xl font-bold text-slate-900">
-                  {data.invoiceRevenue.toFixed(2).replace('.', ',')} €
-                </p>
-                <p className="text-sm text-slate-500">
-                  od {data.invoiceCount} računa
-                </p>
-              </div>
-              <div className="text-right">
-                <p className="text-sm text-slate-500">Prosječan račun</p>
-                <p className="text-xl font-semibold">
-                  {data.invoiceCount > 0
-                    ? (data.invoiceRevenue / data.invoiceCount).toFixed(2).replace('.', ',')
-                    : '0,00'} €
-                </p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      )}
     </div>
   );
 }
