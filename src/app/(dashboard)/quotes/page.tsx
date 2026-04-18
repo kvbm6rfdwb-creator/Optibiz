@@ -503,7 +503,7 @@ function QuotesPage() {
     }
   };
 
-  const handleUpdateStatus = async (id: string, status: string) => {
+  const handleUpdateStatus = async (id: string, status: QuoteStatus) => {
     try {
       await useQuoteStore.getState().updateQuote(id, { status });
       toast.success(`Ponuda označena kao ${status === 'accepted' ? 'prihvaćena' : 'odbijena'}`);
