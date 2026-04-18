@@ -461,6 +461,27 @@ function QuotesPage() {
   };
 
   const handleSaveQuote = async (data: any) => {
+    // Validate line items
+    if (!data.items || data.items.length === 0) {
+      toast.error('Dodajte barem jednu stavku');
+      return;
+    }
+
+    for (const item of data.items) {
+      if (!item.description || item.description.trim() === '') {
+        toast.error('Naziv stavke je obavezan');
+        return;
+      }
+      if (!item.quantity || item.quantity <= 0) {
+        toast.error('Količina mora biti veća od 0');
+        return;
+      }
+      if (item.unit_price === undefined || item.unit_price === null || item.unit_price < 0) {
+        toast.error('Cijena ne može biti negativna');
+        return;
+      }
+    }
+
     setIsProcessing(true);
     try {
       const client = companyClients.find(c => c.id === data.client_id);

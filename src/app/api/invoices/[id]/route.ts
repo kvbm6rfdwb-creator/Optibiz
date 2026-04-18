@@ -49,7 +49,28 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     if (body.datum_izdavanja !== undefined) updateData.datum_izdavanja = new Date(body.datum_izdavanja);
     if (body.klijent_id !== undefined) updateData.klijent_id = body.klijent_id;
 
-    if (body.stavke !== undefined && Array.isArray(body.stavke) && body.stavke.length > 0) {
+    if (body.stavke !== undefined) {
+      // Validate line items if provided
+      if (!Array.isArray(body.stavke) || body.stavke.length === 0) {
+        return NextResponse.json({ error: 'Neispravne stavke računa' }, { status: 400 });
+      }
+
+      for (const item of body.stavke) {
+        const naziv = item.naziv || item.description || '';
+        const kolicina = item.kolicina || item.quantity || 0;
+        const cijena = item.cijena || item.unit_price || item.ukupno || 0;
+
+        if (!naziv || naziv.toString().trim() === '') {
+          return NextResponse.json({ error: 'Neispravne stavke računa' }, { status: 400 });
+        }
+        if (kolicina <= 0) {
+          return NextResponse.json({ error: 'Neispravne stavke računa' }, { status: 400 });
+        }
+        if (cijena < 0) {
+          return NextResponse.json({ error: 'Neispravne stavke računa' }, { status: 400 });
+        }
+      }
+
       updateData.stavke = body.stavke;
       const subtotal = body.stavke.reduce((sum: number, item: any) => sum + Number(item.ukupno || 0), 0);
       const vatTotal = body.stavke.reduce((sum: number, item: any) => sum + Number(item.pdv_iznos || 0), 0);

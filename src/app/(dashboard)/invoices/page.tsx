@@ -219,6 +219,27 @@ function InvoiceFormModal({
     e.preventDefault();
     if (!selectedClientId) return;
 
+    // Validate line items
+    if (items.length === 0) {
+      toast.error('Dodajte barem jednu stavku');
+      return;
+    }
+
+    for (const item of items) {
+      if (!item.description || item.description.trim() === '') {
+        toast.error('Naziv stavke je obavezan');
+        return;
+      }
+      if (!item.quantity || item.quantity <= 0) {
+        toast.error('Količina mora biti veća od 0');
+        return;
+      }
+      if (item.unit_price === undefined || item.unit_price === null || item.unit_price < 0) {
+        toast.error('Cijena ne može biti negativna');
+        return;
+      }
+    }
+
     onSubmit({
       client_id: selectedClientId,
       items,

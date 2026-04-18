@@ -40,6 +40,30 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
     const body = await request.json();
+
+    // Validate line items (stavke) if provided
+    if (body.stavke !== undefined) {
+      if (!Array.isArray(body.stavke) || body.stavke.length === 0) {
+        return NextResponse.json({ error: 'Neispravne stavke ponude' }, { status: 400 });
+      }
+
+      for (const item of body.stavke) {
+        const naziv = item.naziv || item.description || '';
+        const kolicina = item.kolicina || item.quantity || 0;
+        const cijena = item.cijena || item.unit_price || item.ukupno || 0;
+
+        if (!naziv || naziv.toString().trim() === '') {
+          return NextResponse.json({ error: 'Neispravne stavke ponude' }, { status: 400 });
+        }
+        if (kolicina <= 0) {
+          return NextResponse.json({ error: 'Neispravne stavke ponude' }, { status: 400 });
+        }
+        if (cijena < 0) {
+          return NextResponse.json({ error: 'Neispravne stavke ponude' }, { status: 400 });
+        }
+      }
+    }
+
     const quote = await prisma.quote.update({
       where: { id },
       data: {

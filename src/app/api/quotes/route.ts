@@ -66,6 +66,29 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Klijent i broj ponude su obavezni" }, { status: 400 });
     }
 
+    // Validate line items (stavke)
+    if (body.stavke !== undefined) {
+      if (!Array.isArray(body.stavke) || body.stavke.length === 0) {
+        return NextResponse.json({ error: 'Neispravne stavke ponude' }, { status: 400 });
+      }
+
+      for (const item of body.stavke) {
+        const naziv = item.naziv || item.description || '';
+        const kolicina = item.kolicina || item.quantity || 0;
+        const cijena = item.cijena || item.unit_price || item.ukupno || 0;
+
+        if (!naziv || naziv.toString().trim() === '') {
+          return NextResponse.json({ error: 'Neispravne stavke ponude' }, { status: 400 });
+        }
+        if (kolicina <= 0) {
+          return NextResponse.json({ error: 'Neispravne stavke ponude' }, { status: 400 });
+        }
+        if (cijena < 0) {
+          return NextResponse.json({ error: 'Neispravne stavke ponude' }, { status: 400 });
+        }
+      }
+    }
+
     const quote = await prisma.quote.create({
       data: {
         company_id: session.user.companyId,
