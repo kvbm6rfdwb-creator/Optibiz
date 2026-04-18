@@ -8,10 +8,17 @@ import { CheckCircle, XCircle, X } from 'lucide-react';
 
 export type ToastType = 'success' | 'error';
 
+export interface ToastAction {
+  label: string;
+  onClick: () => void;
+}
+
 export interface Toast {
   id: string;
   message: string;
   type: ToastType;
+  action?: ToastAction;
+  duration?: number;
 }
 
 // Global toast state
@@ -23,14 +30,15 @@ const notifyListeners = () => {
 };
 
 export const toast = {
-  success: (message: string) => {
+  success: (message: string, options?: { action?: ToastAction; duration?: number }) => {
     const id = Math.random().toString(36).substr(2, 9);
-    toasts = [...toasts, { id, message, type: 'success' }];
+    const duration = options?.duration || 3000;
+    toasts = [...toasts, { id, message, type: 'success', action: options?.action, duration }];
     notifyListeners();
     setTimeout(() => {
       toasts = toasts.filter(t => t.id !== id);
       notifyListeners();
-    }, 3000);
+    }, duration);
   },
   error: (message: string) => {
     const id = Math.random().toString(36).substr(2, 9);
@@ -81,9 +89,22 @@ export function Toaster() {
           ) : (
             <XCircle size={20} className="text-red-500" />
           )}
-          <p className={`text-sm ${toast.type === 'success' ? 'text-slate-700' : 'text-red-700'}`}>
-            {toast.message}
-          </p>
+          <div className="flex-1">
+            <p className={`text-sm ${toast.type === 'success' ? 'text-slate-700' : 'text-red-700'}`}>
+              {toast.message}
+            </p>
+            {toast.action && (
+              <button
+                onClick={() => {
+                  toast.action?.onClick();
+                  dismiss(toast.id);
+                }}
+                className="mt-2 text-sm font-medium text-emerald-600 hover:text-emerald-700 underline"
+              >
+                {toast.action.label}
+              </button>
+            )}
+          </div>
           <button
             onClick={() => dismiss(toast.id)}
             className="text-slate-400 hover:text-slate-600"

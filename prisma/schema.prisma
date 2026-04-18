@@ -225,6 +225,7 @@ enum QuoteStatus {
   accepted
   rejected
   expired
+  converted
 }
 
 model StaffMember {

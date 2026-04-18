@@ -151,10 +151,10 @@ interface QuoteState {
   getQuoteById: (id: string) => Quote | undefined;
 
   // Status changes
-  markAsSent: (id: string) => Quote | null;
-  markAsAccepted: (id: string) => Quote | null;
-  markAsRejected: (id: string, reason?: string) => Quote | null;
-  markAsConverted: (id: string, invoiceId: string) => Quote | null;
+  markAsSent: (id: string) => Promise<Quote | null>;
+  markAsAccepted: (id: string) => Promise<Quote | null>;
+  markAsRejected: (id: string, reason?: string) => Promise<Quote | null>;
+  markAsConverted: (id: string, invoiceId: string) => Promise<Quote | null>;
 
   // Queries
   getQuotesByCompany: (companyId: string) => Quote[];
@@ -429,33 +429,33 @@ export const useQuoteStore = create<QuoteState>((set, get) => ({
     return get().quotes.find((q) => q.id === id);
   },
 
-  markAsSent: (id) => {
-    return get().updateQuote(id, {
+  markAsSent: async (id) => {
+    const result = await get().updateQuoteApi(id, {
       status: 'sent',
-      sent_at: new Date().toISOString(),
     });
+    return result;
   },
 
-  markAsAccepted: (id) => {
-    return get().updateQuote(id, {
+  markAsAccepted: async (id) => {
+    const result = await get().updateQuoteApi(id, {
       status: 'accepted',
-      accepted_at: new Date().toISOString(),
     });
+    return result;
   },
 
-  markAsRejected: (id, reason) => {
-    return get().updateQuote(id, {
+  markAsRejected: async (id, reason) => {
+    const result = await get().updateQuoteApi(id, {
       status: 'rejected',
-      rejected_at: new Date().toISOString(),
       notes: reason,
     });
+    return result;
   },
 
-  markAsConverted: (id, invoiceId) => {
-    return get().updateQuote(id, {
+  markAsConverted: async (id, invoiceId) => {
+    const result = await get().updateQuoteApi(id, {
       status: 'converted',
-      converted_to_invoice_id: invoiceId,
     });
+    return result;
   },
 
   getQuotesByCompany: (companyId) => {
