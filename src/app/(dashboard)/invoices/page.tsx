@@ -80,46 +80,6 @@ function InvoiceItemForm({
   items: Omit<InvoiceItem, 'id' | 'total' | 'vat_amount'>[];
   onChange: (items: Omit<InvoiceItem, 'id' | 'total' | 'vat_amount'>[]) => void;
 }) {
-  const loadInvoices = () => {
-    fetchInvoices();
-  };
-
-  const handleMarkAsPaid = async (id: string) => {
-    if (!confirm('Označiti račun kao plaćen?')) return;
-    try {
-      await useInvoiceStore.getState().markAsPaid(id);
-      toast.success('Račun označen kao plaćen');
-      loadInvoices();
-    } catch {
-      toast.error('Greška pri ažuriranju statusa');
-    }
-  };
-
-  const handleCancel = async (id: string) => {
-    if (!confirm('Otkazati ovaj račun?')) return;
-    try {
-      await useInvoiceStore.getState().cancelInvoice(id);
-      toast.success('Račun otkazan');
-      loadInvoices();
-    } catch {
-      toast.error('Greška pri otkazivanju');
-    }
-  };
-
-  const handleEditInvoice = (invoice: Invoice) => {
-    setEditingInvoice(invoice);
-    setIsModalOpen(true);
-  };
-
-  const handleDeleteInvoice = async (id: string) => {
-    try {
-      await useInvoiceStore.getState().deleteInvoice(id);
-      toast.success('Račun obrisan');
-      loadInvoices();
-    } catch {
-      toast.error('Greška pri brisanju računa');
-    }
-  };
 
   const addItem = () => {
     onChange([
@@ -476,6 +436,47 @@ export default function InvoicesPage() {
     fetchInvoices().then(() => setIsLoading(false));
   }, [fetchInvoices]);
 
+  const loadInvoices = () => {
+    fetchInvoices();
+  };
+
+  const handleMarkAsPaid = async (id: string) => {
+    if (!confirm('Označiti račun kao plaćen?')) return;
+    try {
+      await useInvoiceStore.getState().markAsPaid(id);
+      toast.success('Račun označen kao plaćen');
+      loadInvoices();
+    } catch {
+      toast.error('Greška pri ažuriranju statusa');
+    }
+  };
+
+  const handleCancel = async (id: string) => {
+    if (!confirm('Otkazati ovaj račun?')) return;
+    try {
+      await useInvoiceStore.getState().cancelInvoice(id);
+      toast.success('Račun otkazan');
+      loadInvoices();
+    } catch {
+      toast.error('Greška pri otkazivanju');
+    }
+  };
+
+  const handleEditInvoice = (invoice: Invoice) => {
+    setEditingInvoice(invoice);
+    setIsAddModalOpen(true);
+  };
+
+  const handleDeleteInvoice = async (id: string) => {
+    try {
+      await useInvoiceStore.getState().deleteInvoice(id);
+      toast.success('Račun obrisan');
+      loadInvoices();
+    } catch {
+      toast.error('Greška pri brisanju računa');
+    }
+  };
+
   // Get company invoices
   const companyInvoices = useMemo(() => {
     // In real app, filter by company_id from auth store
@@ -528,24 +529,6 @@ export default function InvoicesPage() {
       setIsAddModalOpen(false);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Greška pri kreiranju računa. Pokušaj ponovo.');
-    }
-  };
-
-  const handleDeleteInvoice = (id: string) => {
-    try {
-      deleteInvoice(id);
-      toast.success('Račun obrisan');
-    } catch {
-      toast.error('Greška pri brisanju računa. Pokušaj ponovo.');
-    }
-  };
-
-  const handleMarkAsPaid = (id: string) => {
-    try {
-      markAsPaid(id);
-      toast.success('Račun označen kao plaćen');
-    } catch {
-      toast.error('Greška. Pokušaj ponovo.');
     }
   };
 

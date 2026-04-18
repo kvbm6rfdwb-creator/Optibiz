@@ -2,31 +2,30 @@
 import { X, Download, CheckCircle, Send } from 'lucide-react';
 
 interface InvoiceItem {
-  naziv: string;
-  kolicina: number;
-  cijena: number;
-  pdv_stopa: number;
-  ukupno: number;
+  description: string;
+  quantity: number;
+  unit_price: number;
+  vat_rate: number;
+  total: number;
 }
 
 interface Invoice {
   id: string;
-  broj_racuna: string;
-  datum_izdavanja: string;
-  datum_dospijeca: string;
+  invoice_number: string;
+  issue_date: string;
+  due_date: string;
   status: string;
-  stavke: InvoiceItem[];
-  ukupno_bez_pdv: number;
-  pdv_posto: number;
-  pdv_iznos: number;
-  ukupno_s_pdv: number;
-  napomena?: string;
-  klijent?: {
-    ime: string;
-    prezime: string;
+  items: InvoiceItem[];
+  subtotal: number;
+  vat_total: number;
+  total: number;
+  notes?: string;
+  client?: {
+    first_name: string;
+    last_name: string;
     oib?: string;
-    adresa?: string;
-    grad?: string;
+    address?: string;
+    city?: string;
     email?: string;
   };
 }
@@ -50,7 +49,7 @@ export default function InvoiceDetailModal({
   onMarkAsSent?: (id: string) => void;
   onMarkAsPaid?: (id: string) => void;
 }) {
-  const stavke = Array.isArray(invoice.stavke) ? invoice.stavke : [];
+  const items = Array.isArray(invoice.items) ? invoice.items : [];
   const status = statusConfig[invoice.status] || { label: invoice.status, className: 'bg-slate-100 text-slate-600' };
 
   return (
@@ -59,7 +58,7 @@ export default function InvoiceDetailModal({
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b border-slate-200">
           <div className="flex items-center space-x-3">
-            <h2 className="text-xl font-semibold text-slate-800">{invoice.broj_racuna}</h2>
+            <h2 className="text-xl font-semibold text-slate-800">{invoice.invoice_number}</h2>
             <span className={`px-2 py-1 rounded-full text-xs font-medium ${status.className}`}>
               {status.label}
             </span>
@@ -74,19 +73,19 @@ export default function InvoiceDetailModal({
           <div className="grid grid-cols-2 gap-6">
             <div>
               <p className="text-xs text-slate-500 mb-1">Datum izdavanja</p>
-              <p className="text-sm font-medium">{invoice.datum_izdavanja ? new Date(invoice.datum_izdavanja).toLocaleDateString('hr-HR') : '—'}</p>
+              <p className="text-sm font-medium">{invoice.issue_date ? new Date(invoice.issue_date).toLocaleDateString('hr-HR') : '—'}</p>
             </div>
             <div>
               <p className="text-xs text-slate-500 mb-1">Datum dospijeća</p>
-              <p className="text-sm font-medium">{invoice.datum_dospijeca ? new Date(invoice.datum_dospijeca).toLocaleDateString('hr-HR') : '—'}</p>
+              <p className="text-sm font-medium">{invoice.due_date ? new Date(invoice.due_date).toLocaleDateString('hr-HR') : '—'}</p>
             </div>
-            {invoice.klijent && (
+            {invoice.client && (
               <div className="col-span-2">
                 <p className="text-xs text-slate-500 mb-1">Klijent</p>
-                <p className="text-sm font-medium">{invoice.klijent.ime} {invoice.klijent.prezime}</p>
-                {invoice.klijent.oib && <p className="text-xs text-slate-500">OIB: {invoice.klijent.oib}</p>}
-                {invoice.klijent.adresa && <p className="text-xs text-slate-500">{invoice.klijent.adresa}, {invoice.klijent.grad}</p>}
-                {invoice.klijent.email && <p className="text-xs text-slate-500">{invoice.klijent.email}</p>}
+                <p className="text-sm font-medium">{invoice.client.first_name} {invoice.client.last_name}</p>
+                {invoice.client.oib && <p className="text-xs text-slate-500">OIB: {invoice.client.oib}</p>}
+                {invoice.client.address && <p className="text-xs text-slate-500">{invoice.client.address}, {invoice.client.city}</p>}
+                {invoice.client.email && <p className="text-xs text-slate-500">{invoice.client.email}</p>}
               </div>
             )}
           </div>
@@ -104,13 +103,13 @@ export default function InvoiceDetailModal({
                 </tr>
               </thead>
               <tbody>
-                {stavke.map((item, i) => (
+                {items.map((item, i) => (
                   <tr key={i} className="border-b border-slate-100">
-                    <td className="py-2">{item.naziv}</td>
-                    <td className="py-2 text-center">{item.kolicina}</td>
-                    <td className="py-2 text-right">{Number(item.cijena).toFixed(2)} €</td>
-                    <td className="py-2 text-right">{item.pdv_stopa}%</td>
-                    <td className="py-2 text-right">{Number(item.ukupno).toFixed(2)} €</td>
+                    <td className="py-2">{item.description}</td>
+                    <td className="py-2 text-center">{item.quantity}</td>
+                    <td className="py-2 text-right">{Number(item.unit_price).toFixed(2)} €</td>
+                    <td className="py-2 text-right">{item.vat_rate}%</td>
+                    <td className="py-2 text-right">{Number(item.total).toFixed(2)} €</td>
                   </tr>
                 ))}
               </tbody>
@@ -122,24 +121,24 @@ export default function InvoiceDetailModal({
             <div className="w-64 space-y-1">
               <div className="flex justify-between text-sm text-slate-600">
                 <span>Ukupno bez PDV:</span>
-                <span>{Number(invoice.ukupno_bez_pdv || 0).toFixed(2)} €</span>
+                <span>{Number(invoice.subtotal || 0).toFixed(2)} €</span>
               </div>
               <div className="flex justify-between text-sm text-slate-600">
-                <span>PDV ({invoice.pdv_posto || 25}%):</span>
-                <span>{Number(invoice.pdv_iznos || 0).toFixed(2)} €</span>
+                <span>PDV:</span>
+                <span>{Number(invoice.vat_total || 0).toFixed(2)} €</span>
               </div>
               <div className="flex justify-between text-base font-bold text-slate-800 border-t border-slate-200 pt-2 mt-2">
                 <span>UKUPNO:</span>
-                <span>{Number(invoice.ukupno_s_pdv || 0).toFixed(2)} €</span>
+                <span>{Number(invoice.total || 0).toFixed(2)} €</span>
               </div>
             </div>
           </div>
 
           {/* Note */}
-          {invoice.napomena && (
+          {invoice.notes && (
             <div className="bg-slate-50 rounded-lg p-4">
               <p className="text-xs text-slate-500 mb-1">Napomena</p>
-              <p className="text-sm text-slate-700">{invoice.napomena}</p>
+              <p className="text-sm text-slate-700">{invoice.notes}</p>
             </div>
           )}
         </div>
