@@ -588,13 +588,13 @@ function QuotesPage() {
             type="text"
             placeholder="Pretraži ponude..."
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={(e) => { setSearchQuery(e.target.value); setPage(1); }}
             className="w-full pl-10 pr-4 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
           />
         </div>
         <select
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value as QuoteStatus | 'all')}
+          onChange={(e) => { setStatusFilter(e.target.value as QuoteStatus | 'all'); setPage(1); }}
           className="px-4 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
         >
           <option value="all">Svi statusi</option>

@@ -638,7 +638,7 @@ export default function ClientsPage() {
           type="text"
           placeholder="Pretraži klijente po imenu, emailu, telefonu ili OIB-u..."
           value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
+          onChange={(e) => { setSearchQuery(e.target.value); setPage(1); }}
           className="w-full pl-10 pr-4 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500"
         />
       </div>

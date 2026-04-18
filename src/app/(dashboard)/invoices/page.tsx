@@ -595,13 +595,13 @@ export default function InvoicesPage() {
             type="text"
             placeholder="Pretraži račune po broju ili klijentu..."
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={(e) => { setSearchQuery(e.target.value); setPage(1); }}
             className="w-full pl-10 pr-4 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500"
           />
         </div>
         <select
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value as InvoiceStatus | 'all')}
+          onChange={(e) => { setStatusFilter(e.target.value as InvoiceStatus | 'all'); setPage(1); }}
           className="px-4 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500"
         >
           <option value="all">Svi statusi</option>
