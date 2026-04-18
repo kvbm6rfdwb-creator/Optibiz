@@ -16,6 +16,7 @@ import {
   Euro,
   Receipt,
   Clock,
+  AlertCircle,
 } from 'lucide-react';
 
 // Types
@@ -28,6 +29,9 @@ interface DashboardStats {
   counts: {
     clients: number;
     invoices: number;
+    paidInvoices: number;
+    sentInvoices: number;
+    overdueInvoices: number;
     unpaidInvoices: number;
     quotes: number;
     pendingTasks: number;
@@ -218,33 +222,34 @@ export default function DashboardPage() {
               href="/invoices"
             />
             <KpiCard
-              title="Neplaćeno"
-              value={formatAmount(stats?.revenue.outstanding || 0)}
-              subtitle={`${stats?.counts.unpaidInvoices || 0} računa`}
-              icon={Clock}
-              color="bg-orange-500"
+              title="Ukupno računa"
+              value={stats?.counts.invoices || 0}
+              icon={FileText}
+              color="bg-slate-500"
               href="/invoices"
             />
             <KpiCard
-              title="Klijenti"
-              value={stats?.counts.clients || 0}
-              icon={Users}
-              color="bg-purple-500"
-              href="/clients"
-            />
-            <KpiCard
-              title="Aktivni zadaci"
-              value={stats?.counts.pendingTasks || 0}
+              title="Plaćeno"
+              value={stats?.counts.paidInvoices || 0}
               icon={CheckSquare}
-              color="bg-cyan-500"
-              href="/tasks"
+              color="bg-emerald-500"
+              href="/invoices"
             />
             <KpiCard
-              title="Ponude"
-              value={stats?.counts.quotes || 0}
-              icon={Receipt}
-              color="bg-pink-500"
-              href="/quotes"
+              title="Neplaćeno"
+              value={stats?.counts.sentInvoices || 0}
+              subtitle="Poslano"
+              icon={Clock}
+              color="bg-amber-500"
+              href="/invoices"
+            />
+            <KpiCard
+              title="Dospjelo"
+              value={stats?.counts.overdueInvoices || 0}
+              subtitle="Zakašnjelo"
+              icon={AlertCircle}
+              color="bg-red-500"
+              href="/invoices"
             />
           </>
         )}

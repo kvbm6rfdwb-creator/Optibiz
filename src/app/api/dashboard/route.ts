@@ -21,7 +21,9 @@ export async function GET() {
     outstandingResult,
     totalClients,
     totalInvoices,
-    unpaidInvoices,
+    paidInvoices,
+    sentInvoices,
+    overdueInvoices,
     totalQuotes,
     pendingTasks,
     recentInvoices,
@@ -53,9 +55,17 @@ export async function GET() {
     prisma.client.count({ where: { company_id: companyId } }),
     // Total invoices
     prisma.invoice.count({ where: { company_id: companyId } }),
-    // Unpaid invoices count
+    // Paid invoices count
     prisma.invoice.count({
-      where: { company_id: companyId, status: { in: ['sent', 'overdue'] } },
+      where: { company_id: companyId, status: 'paid' },
+    }),
+    // Sent invoices count (excluding overdue)
+    prisma.invoice.count({
+      where: { company_id: companyId, status: 'sent' },
+    }),
+    // Overdue invoices count
+    prisma.invoice.count({
+      where: { company_id: companyId, status: 'overdue' },
     }),
     // Total quotes
     prisma.quote.count({ where: { company_id: companyId } }),
@@ -87,7 +97,10 @@ export async function GET() {
     counts: {
       clients: totalClients,
       invoices: totalInvoices,
-      unpaidInvoices,
+      paidInvoices,
+      sentInvoices,
+      overdueInvoices,
+      unpaidInvoices: sentInvoices + overdueInvoices,
       quotes: totalQuotes,
       pendingTasks,
     },
