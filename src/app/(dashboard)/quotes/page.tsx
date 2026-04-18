@@ -607,6 +607,18 @@ function QuotesPage() {
               <p className="text-sm text-slate-400 mt-1">Kreirajte prvu ponudu</p>
             </div>
           ) : (
+            filteredQuotes.map((quote) => {
+              const StatusIcon = statusConfig[quote.status].icon;
+              return (
+                <div
+                  key={quote.id}
+                  className={`p-4 hover:bg-slate-50 cursor-pointer transition-colors ${quote.status === 'accepted' ? 'border-l-4 border-l-emerald-500' : ''}`}
+                  onClick={() => {
+                    setEditingQuote(quote);
+                    setIsModalOpen(true);
+                  }}
+                >
+                  <div className="flex items-center justify-between">
                     <div className="flex items-center space-x-4">
                       <div className={`p-2 rounded-lg ${statusConfig[quote.status].bg}`}>
                         <StatusIcon size={20} className={statusConfig[quote.status].color} />
