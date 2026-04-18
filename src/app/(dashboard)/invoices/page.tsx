@@ -25,9 +25,11 @@ import {
   Calendar,
   Euro,
   AlertCircle,
-  Printer
+  Printer,
+  Edit3
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
+import InvoiceDetailModal from '@/components/InvoiceDetailModal';
 import { Button } from '@/components/ui/button';
 import { Skeleton, SkeletonTable } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/EmptyState';
@@ -78,6 +80,47 @@ function InvoiceItemForm({
   items: Omit<InvoiceItem, 'id' | 'total' | 'vat_amount'>[];
   onChange: (items: Omit<InvoiceItem, 'id' | 'total' | 'vat_amount'>[]) => void;
 }) {
+  const loadInvoices = () => {
+    fetchInvoices();
+  };
+
+  const handleMarkAsPaid = async (id: string) => {
+    if (!confirm('Označiti račun kao plaćen?')) return;
+    try {
+      await useInvoiceStore.getState().markAsPaid(id);
+      toast.success('Račun označen kao plaćen');
+      loadInvoices();
+    } catch {
+      toast.error('Greška pri ažuriranju statusa');
+    }
+  };
+
+  const handleCancel = async (id: string) => {
+    if (!confirm('Otkazati ovaj račun?')) return;
+    try {
+      await useInvoiceStore.getState().cancelInvoice(id);
+      toast.success('Račun otkazan');
+      loadInvoices();
+    } catch {
+      toast.error('Greška pri otkazivanju');
+    }
+  };
+
+  const handleEditInvoice = (invoice: Invoice) => {
+    setEditingInvoice(invoice);
+    setIsModalOpen(true);
+  };
+
+  const handleDeleteInvoice = async (id: string) => {
+    try {
+      await useInvoiceStore.getState().deleteInvoice(id);
+      toast.success('Račun obrisan');
+      loadInvoices();
+    } catch {
+      toast.error('Greška pri brisanju računa');
+    }
+  };
+
   const addItem = () => {
     onChange([
       ...items,
@@ -422,6 +465,8 @@ export default function InvoicesPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [isAddModalOpen, setIsAddModalOpen] = useState(() => searchParams.get('action') === 'new');
+  const [editingInvoice, setEditingInvoice] = useState<Invoice | null>(null);
+  const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
   const [previewInvoice, setPreviewInvoice] = useState<Invoice | null>(null);
   const [statusFilter, setStatusFilter] = useState<InvoiceStatus | 'all'>('all');
   const [deletingInvoiceId, setDeletingInvoiceId] = useState<string | null>(null);
@@ -602,7 +647,7 @@ export default function InvoicesPage() {
             {filteredInvoices.map((invoice: Invoice) => {
               const client = getClientById(invoice.client_id);
               return (
-                <div key={invoice.id} className="p-4 hover:bg-slate-50 transition-colors">
+                <div key={invoice.id} className="p-4 hover:bg-slate-50 transition-colors cursor-pointer" onClick={() => setSelectedInvoice(invoice)}>
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="flex-1">
                       <div className="flex items-center gap-3 flex-wrap">
@@ -639,6 +684,7 @@ export default function InvoicesPage() {
                           target="_blank"
                           rel="noopener noreferrer"
                           download
+                          onClick={(e) => e.stopPropagation()}
                           className="p-2 text-slate-400 hover:text-cyan-600 hover:bg-cyan-50 rounded-lg inline-flex items-center"
                           title="Preuzmi PDF"
                         >
@@ -647,7 +693,7 @@ export default function InvoicesPage() {
 
                         {invoice.status === 'draft' && (
                           <Button
-                            onClick={() => markAsSent(invoice.id)}
+                            onClick={(e) => { e.stopPropagation(); markAsSent(invoice.id); }}
                             className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg"
                             title="Označi kao poslano"
                           >
@@ -657,7 +703,7 @@ export default function InvoicesPage() {
 
                         {(invoice.status === 'sent' || invoice.status === 'overdue') && (
                           <Button
-                            onClick={() => handleMarkAsPaid(invoice.id)}
+                            onClick={(e) => { e.stopPropagation(); handleMarkAsPaid(invoice.id); }}
                             className="p-2 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg"
                             title="Označi kao plaćeno"
                           >
@@ -667,7 +713,7 @@ export default function InvoicesPage() {
 
                         {(invoice.status === 'draft' || invoice.status === 'sent') && (
                           <Button
-                            onClick={() => cancelInvoice(invoice.id)}
+                            onClick={(e) => { e.stopPropagation(); cancelInvoice(invoice.id); }}
                             className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg"
                             title="Otkaži račun"
                           >
@@ -676,11 +722,19 @@ export default function InvoicesPage() {
                         )}
 
                         <Button
-                          onClick={() => setDeletingInvoiceId(invoice.id)}
+                          onClick={(e) => { e.stopPropagation(); setDeletingInvoiceId(invoice.id); }}
                           className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg"
                           title="Obriši"
                         >
                           <Trash2 size={18} />
+                        </Button>
+
+                        <Button
+                          onClick={(e) => { e.stopPropagation(); handleEditInvoice(invoice); }}
+                          className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg"
+                          title="Uredi račun"
+                        >
+                          <Edit3 size={18} />
                         </Button>
                       </div>
                     </div>
@@ -719,6 +773,15 @@ export default function InvoicesPage() {
         title="Obriši račun"
         message="Jeste li sigurni da želite obrisati ovaj račun? Ova radnja se ne može poništiti."
       />
+
+      {selectedInvoice && (
+        <InvoiceDetailModal
+          invoice={selectedInvoice}
+          onClose={() => setSelectedInvoice(null)}
+          onMarkAsSent={async (id) => { await useInvoiceStore.getState().markAsSent(id); loadInvoices(); setSelectedInvoice(null); }}
+          onMarkAsPaid={async (id) => { await useInvoiceStore.getState().markAsPaid(id); loadInvoices(); setSelectedInvoice(null); }}
+        />
+      )}
     </div>
   );
 }
