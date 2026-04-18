@@ -15,7 +15,8 @@ import { useInvoiceStore } from '@/store/useInvoiceStore';
 import {
   FileSignature, Plus, Search, Trash2, Edit2, Eye,
   Send, CheckCircle, XCircle, RefreshCw, FileText,
-  Calendar, User, Euro, MoreVertical, ArrowRight, FileCheck
+  Calendar, User, Euro, MoreVertical, ArrowRight, FileCheck,
+  Check, X
 } from 'lucide-react';
 
 const statusConfig: Record<QuoteStatus, { label: string; color: string; bg: string; icon: React.ElementType }> = {
@@ -483,14 +484,31 @@ function QuotesPage() {
       const res = await fetch(`/api/quotes/${quote.id}/convert`, { method: 'POST' });
       if (!res.ok) throw new Error('Failed to convert');
       const invoice = await res.json();
-      toast.success(`Račun ${invoice.broj_racuna} uspješno kreiran!`);
-      // Refresh quotes list and redirect after 1 second
+      toast.success(
+        `Račun ${invoice.broj_racuna} uspješno kreiran! Kliknite za pregled.`,
+        {
+          action: {
+            label: 'Otvori račun',
+            onClick: () => { window.location.href = '/invoices'; },
+          },
+          duration: 8000,
+        }
+      );
       fetchQuotes();
-      setTimeout(() => { window.location.href = '/invoices'; }, 1000);
     } catch (err) {
       toast.error('Greška pri pretvorbi ponude u račun');
     } finally {
       setIsProcessing(false);
+    }
+  };
+
+  const handleUpdateStatus = async (id: string, status: string) => {
+    try {
+      await useQuoteStore.getState().updateQuote(id, { status });
+      toast.success(`Ponuda označena kao ${status === 'accepted' ? 'prihvaćena' : 'odbijena'}`);
+      fetchQuotes();
+    } catch {
+      toast.error('Greška pri ažuriranju statusa');
     }
   };
 
@@ -630,6 +648,30 @@ function QuotesPage() {
                     </div>
                     <div className="text-right">
                       <div className="flex items-center space-x-2 mb-2">
+                        {quote.status === 'sent' && (
+                          <>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleUpdateStatus(quote.id, 'accepted');
+                              }}
+                              className="p-2 text-slate-400 hover:text-green-600 hover:bg-green-50 rounded-lg"
+                              title="Označi kao prihvaćeno"
+                            >
+                              <Check size={18} />
+                            </button>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleUpdateStatus(quote.id, 'rejected');
+                              }}
+                              className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg"
+                              title="Označi kao odbijeno"
+                            >
+                              <X size={18} />
+                            </button>
+                          </>
+                        )}
                         {quote.status === 'accepted' && (
                           <button
                             onClick={(e) => {

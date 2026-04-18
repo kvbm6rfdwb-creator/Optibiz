@@ -86,6 +86,12 @@ export async function POST(
       },
     });
 
+    // Update the quote status to 'converted' so it cannot be converted again
+    await prisma.quote.update({
+      where: { id },
+      data: { status: 'converted' as any },
+    });
+
     return NextResponse.json(invoice, { status: 201 });
   } catch (error) {
     console.error("Error converting quote to invoice:", error);
