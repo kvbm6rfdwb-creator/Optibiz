@@ -83,7 +83,10 @@ export async function GET(
     <div class="company-info">
       <div class="title">Račun</div>
       <div>${invoice.company?.name || ''}</div>
-      <div>${invoice.company?.oib ? `OIB: ${invoice.company.oib}` : ''}</div>
+      ${invoice.company?.oib ? `<div>OIB: ${invoice.company.oib}</div>` : ''}
+      ${invoice.company?.adresa ? `<div>${invoice.company.adresa}</div>` : ''}
+      ${invoice.company?.grad ? `<div>${invoice.company.grad}</div>` : ''}
+      ${invoice.company?.email ? `<div>${invoice.company.email}</div>` : ''}
     </div>
     <div class="invoice-info">
       <div class="label">Broj računa:</div>
@@ -97,7 +100,7 @@ export async function GET(
 
   <div class="section">
     <div class="label">Klijent:</div>
-    <div>${invoice.klijent?.ime || ''} ${invoice.klijent?.prezime || ''}</div>
+    <div>${`${(invoice.klijent?.ime || '').trim()} ${(invoice.klijent?.prezime || '').trim()}`.trim()}</div>
     ${invoice.klijent?.oib ? `<div>OIB: ${invoice.klijent.oib}</div>` : ''}
     ${invoice.klijent?.adresa ? `<div>${invoice.klijent.adresa}</div>` : ''}
     ${invoice.klijent?.grad ? `<div>${invoice.klijent.grad}</div>` : ''}
@@ -162,6 +165,9 @@ export async function GET(
                 { text: 'Račun', style: 'title' },
                 { text: invoice.company?.name || '' },
                 invoice.company?.oib ? { text: `OIB: ${invoice.company.oib}` } : {},
+                invoice.company?.adresa ? { text: invoice.company.adresa } : {},
+                invoice.company?.grad ? { text: invoice.company.grad } : {},
+                invoice.company?.email ? { text: invoice.company.email } : {},
               ],
               width: '*',
             },
@@ -183,10 +189,11 @@ export async function GET(
         {
           stack: [
             { text: 'Klijent:', style: 'label' },
-            { text: `${invoice.klijent?.ime || ''} ${invoice.klijent?.prezime || ''}` },
+            { text: `${(invoice.klijent?.ime || '').trim()} ${(invoice.klijent?.prezime || '').trim()}`.trim() },
             invoice.klijent?.oib ? { text: `OIB: ${invoice.klijent.oib}` } : {},
             invoice.klijent?.adresa ? { text: invoice.klijent.adresa } : {},
-            invoice.klijent?.grad ? { text: invoice.klijent.grad } : {},
+            invoice.klijent?.grad ? { text: invoice.klijent.grad, margin: [0, 0, 0, 4] } : {},
+            invoice.klijent?.email ? { text: invoice.klijent.email } : {},
           ],
           margin: [0, 0, 0, 20],
         },

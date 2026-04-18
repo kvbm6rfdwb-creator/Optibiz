@@ -83,7 +83,10 @@ export async function GET(
     <div class="company-info">
       <div class="title">Ponuda</div>
       <div>${quote.company?.name || ''}</div>
-      <div>${quote.company?.oib ? `OIB: ${quote.company.oib}` : ''}</div>
+      ${quote.company?.oib ? `<div>OIB: ${quote.company.oib}</div>` : ''}
+      ${quote.company?.adresa ? `<div>${quote.company.adresa}</div>` : ''}
+      ${quote.company?.grad ? `<div>${quote.company.grad}</div>` : ''}
+      ${quote.company?.email ? `<div>${quote.company.email}</div>` : ''}
     </div>
     <div class="quote-info">
       <div class="label">Broj ponude:</div>
@@ -97,7 +100,7 @@ export async function GET(
 
   <div class="section">
     <div class="label">Klijent:</div>
-    <div>${quote.klijent?.ime || ''} ${quote.klijent?.prezime || ''}</div>
+    <div>${`${(quote.klijent?.ime || '').trim()} ${(quote.klijent?.prezime || '').trim()}`.trim()}</div>
     ${quote.klijent?.oib ? `<div>OIB: ${quote.klijent.oib}</div>` : ''}
     ${quote.klijent?.adresa ? `<div>${quote.klijent.adresa}</div>` : ''}
     ${quote.klijent?.grad ? `<div>${quote.klijent.grad}</div>` : ''}
@@ -153,6 +156,9 @@ export async function GET(
                 { text: 'Ponuda', style: 'title' },
                 { text: quote.company?.name || '' },
                 quote.company?.oib ? { text: `OIB: ${quote.company.oib}` } : {},
+                quote.company?.adresa ? { text: quote.company.adresa } : {},
+                quote.company?.grad ? { text: quote.company.grad } : {},
+                quote.company?.email ? { text: quote.company.email } : {},
               ],
               width: '*',
             },
@@ -174,10 +180,11 @@ export async function GET(
         {
           stack: [
             { text: 'Klijent:', style: 'label' },
-            { text: `${quote.klijent?.ime || ''} ${quote.klijent?.prezime || ''}` },
+            { text: `${(quote.klijent?.ime || '').trim()} ${(quote.klijent?.prezime || '').trim()}`.trim() },
             quote.klijent?.oib ? { text: `OIB: ${quote.klijent.oib}` } : {},
             quote.klijent?.adresa ? { text: quote.klijent.adresa } : {},
-            quote.klijent?.grad ? { text: quote.klijent.grad } : {},
+            quote.klijent?.grad ? { text: quote.klijent.grad, margin: [0, 0, 0, 4] } : {},
+            quote.klijent?.email ? { text: quote.klijent.email } : {},
           ],
           margin: [0, 0, 0, 20],
         },
