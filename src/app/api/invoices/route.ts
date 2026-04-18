@@ -16,17 +16,35 @@ export async function GET(request: NextRequest) {
     const companyId = session.user.companyId;
     const { searchParams } = new URL(request.url);
     const status = searchParams.get("status");
+    const page = parseInt(searchParams.get('page') || '1');
+    const limit = parseInt(searchParams.get('limit') || '20');
+    const skip = (page - 1) * limit;
 
     const where: any = { company_id: companyId };
     if (status) where.status = status;
 
-    const invoices = await prisma.invoice.findMany({
-      where,
-      include: { klijent: { select: { ime: true, prezime: true } } },
-      orderBy: { created_at: "desc" },
-    });
+    const [invoices, total] = await Promise.all([
+      prisma.invoice.findMany({
+        where,
+        include: { klijent: { select: { ime: true, prezime: true } } },
+        orderBy: { created_at: "desc" },
+        skip,
+        take: limit,
+      }),
+      prisma.invoice.count({ where }),
+    ]);
 
-    return NextResponse.json(invoices, { status: 200 });
+    return NextResponse.json({
+      data: invoices,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+        hasNext: page < Math.ceil(total / limit),
+        hasPrev: page > 1,
+      },
+    }, { status: 200 });
   } catch (error) {
     console.error("Error fetching invoices:", error);
     return NextResponse.json({ error: "Failed to fetch invoices" }, { status: 500 });

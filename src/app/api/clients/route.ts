@@ -15,13 +15,32 @@ export async function GET(request: NextRequest) {
     }
 
     const companyId = session.user.companyId;
+    const { searchParams } = new URL(request.url);
+    const page = parseInt(searchParams.get('page') || '1');
+    const limit = parseInt(searchParams.get('limit') || '20');
+    const skip = (page - 1) * limit;
 
-    const clients = await prisma.client.findMany({
-      where: { company_id: companyId },
-      orderBy: { created_at: "desc" },
-    });
+    const [clients, total] = await Promise.all([
+      prisma.client.findMany({
+        where: { company_id: companyId },
+        orderBy: { created_at: "desc" },
+        skip,
+        take: limit,
+      }),
+      prisma.client.count({ where: { company_id: companyId } }),
+    ]);
 
-    return NextResponse.json(clients, { status: 200 });
+    return NextResponse.json({
+      data: clients,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+        hasNext: page < Math.ceil(total / limit),
+        hasPrev: page > 1,
+      },
+    }, { status: 200 });
   } catch (error) {
     console.error("Error fetching clients:", error);
     return NextResponse.json(

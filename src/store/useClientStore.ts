@@ -43,13 +43,23 @@ const mapClientToApi = (input: ClientCreateInput | Partial<Client>) => ({
   tags: input.tags,
 });
 
+interface PaginationInfo {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+  hasNext: boolean;
+  hasPrev: boolean;
+}
+
 interface ClientState {
   clients: Client[];
   isLoading: boolean;
   error: string | null;
+  pagination: PaginationInfo;
   
   // Data fetching
-  fetchClients: () => Promise<void>;
+  fetchClients: (page?: number, limit?: number) => Promise<void>;
   
   // CRUD Operations
   addClient: (input: ClientCreateInput) => Promise<Client>;
@@ -76,17 +86,28 @@ export const useClientStore = create<ClientState>((set, get) => ({
   clients: [],
   isLoading: false,
   error: null,
+  pagination: { page: 1, limit: 20, total: 0, totalPages: 1, hasNext: false, hasPrev: false },
 
-  fetchClients: async () => {
+  fetchClients: async (page = 1, limit = 20) => {
     set({ isLoading: true, error: null });
     try {
-      const response = await fetch('/api/clients');
+      const response = await fetch(`/api/clients?page=${page}&limit=${limit}`);
       if (!response.ok) {
         throw new Error('Failed to fetch clients');
       }
-      const apiClients = await response.json();
-      const clients = apiClients.map(mapApiToClient);
-      set({ clients, isLoading: false });
+      const json = await response.json();
+      // Handle both old format (array) and new format ({ data, pagination })
+      if (Array.isArray(json)) {
+        const clients = json.map(mapApiToClient);
+        set({ clients, isLoading: false });
+      } else {
+        const clients = (json.data || []).map(mapApiToClient);
+        set({ 
+          clients, 
+          pagination: json.pagination || { page: 1, limit: 20, total: 0, totalPages: 1, hasNext: false, hasPrev: false },
+          isLoading: false 
+        });
+      }
     } catch (error) {
       set({ 
         error: error instanceof Error ? error.message : 'Failed to fetch clients', 

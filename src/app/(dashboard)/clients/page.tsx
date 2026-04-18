@@ -29,6 +29,7 @@ import { Skeleton, SkeletonTable } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/EmptyState';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { toast } from '@/components/Toaster';
+import Pagination from '@/components/Pagination';
 
 // Client Form Modal Component
 function ClientFormModal({
@@ -479,17 +480,22 @@ import { useSearchParams } from 'next/navigation';
 export default function ClientsPage() {
   const searchParams = useSearchParams();
   const { clients, addClient, updateClient, deleteClient, searchClients, getClientStats, fetchClients, isLoading: storeIsLoading, error: storeError } = useClientStore();
+  const pagination = useClientStore((state) => state.pagination);
   const [searchQuery, setSearchQuery] = useState('');
   const [isAddModalOpen, setIsAddModalOpen] = useState(() => searchParams.get('action') === 'new');
   const [editingClient, setEditingClient] = useState<Client | null>(null);
   const [deletingClient, setDeletingClient] = useState<Client | null>(null);
   const [expandedClientId, setExpandedClientId] = useState<string | null>(null);
   const [isLocalLoading, setIsLocalLoading] = useState(false);
+  
+  // Pagination state
+  const [page, setPage] = useState(1);
+  const LIMIT = 20;
 
-  // Fetch clients on mount
+  // Fetch clients on mount and when page changes
   useEffect(() => {
-    fetchClients();
-  }, [fetchClients]);
+    fetchClients(page, LIMIT);
+  }, [fetchClients, page]);
 
   // Get filtered clients
   const filteredClients = useMemo(() => {
@@ -729,6 +735,13 @@ export default function ClientsPage() {
             ))}
           </div>
         )}
+        <Pagination
+          page={page}
+          totalPages={pagination.totalPages}
+          total={pagination.total}
+          limit={LIMIT}
+          onPageChange={(newPage) => { setPage(newPage); }}
+        />
       </Card>
 
       {/* Modals */}

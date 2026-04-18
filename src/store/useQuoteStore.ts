@@ -134,13 +134,23 @@ export interface Quote {
   updated_at: string;
 }
 
+interface PaginationInfo {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+  hasNext: boolean;
+  hasPrev: boolean;
+}
+
 interface QuoteState {
   quotes: Quote[];
   isLoading: boolean;
   error: string | null;
+  pagination: PaginationInfo;
 
   // API Operations
-  fetchQuotes: (status?: string) => Promise<void>;
+  fetchQuotes: (status?: string, page?: number, limit?: number) => Promise<void>;
   createQuote: (input: Omit<Quote, 'id' | 'quote_number' | 'created_at' | 'updated_at'>) => Promise<Quote | null>;
   updateQuoteApi: (id: string, updates: Partial<Quote>) => Promise<Quote | null>;
   deleteQuoteApi: (id: string) => Promise<boolean>;
@@ -190,13 +200,16 @@ export const useQuoteStore = create<QuoteState>((set, get) => ({
   quotes: [],
   isLoading: false,
   error: null,
+  pagination: { page: 1, limit: 20, total: 0, totalPages: 1, hasNext: false, hasPrev: false },
 
   // API Operations
-  fetchQuotes: async (status?: string) => {
+  fetchQuotes: async (status?: string, page = 1, limit = 20) => {
     set({ isLoading: true, error: null });
     try {
       const params = new URLSearchParams();
       if (status) params.append('status', status);
+      params.append('page', page.toString());
+      params.append('limit', limit.toString());
 
       const response = await fetch(`/api/quotes?${params.toString()}`);
       console.log('FETCH QUOTES - Response:', response.status);
@@ -205,11 +218,21 @@ export const useQuoteStore = create<QuoteState>((set, get) => ({
         throw new Error(`Failed to fetch quotes: ${response.statusText}`);
       }
 
-      const apiQuotes = await response.json();
-      console.log('FETCH QUOTES - Data count:', apiQuotes.length);
+      const json = await response.json();
+      console.log('FETCH QUOTES - Data:', json);
 
-      const quotes = apiQuotes.map(mapApiToQuote);
-      set({ quotes, isLoading: false });
+      // Handle both old format (array) and new format ({ data, pagination })
+      if (Array.isArray(json)) {
+        const quotes = json.map(mapApiToQuote);
+        set({ quotes, isLoading: false });
+      } else {
+        const quotes = (json.data || []).map(mapApiToQuote);
+        set({ 
+          quotes, 
+          pagination: json.pagination || { page: 1, limit: 20, total: 0, totalPages: 1, hasNext: false, hasPrev: false },
+          isLoading: false 
+        });
+      }
     } catch (error) {
       console.error('FETCH QUOTES - Error:', error);
       set({ error: (error as Error).message, isLoading: false });

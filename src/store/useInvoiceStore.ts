@@ -83,13 +83,23 @@ const mapInvoiceToApi = (input: InvoiceCreateInput | Partial<Invoice>) => {
   return result;
 };
 
+interface PaginationInfo {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+  hasNext: boolean;
+  hasPrev: boolean;
+}
+
 interface InvoiceState {
   invoices: Invoice[];
   isLoading: boolean;
   error: string | null;
+  pagination: PaginationInfo;
   
   // Data fetching
-  fetchInvoices: () => Promise<void>;
+  fetchInvoices: (page?: number, limit?: number) => Promise<void>;
   
   // CRUD Operations
   createInvoice: (input: InvoiceCreateInput) => Promise<Invoice>;
@@ -132,17 +142,28 @@ export const useInvoiceStore = create<InvoiceState>((set, get) => ({
   invoices: [],
   isLoading: false,
   error: null,
+  pagination: { page: 1, limit: 20, total: 0, totalPages: 1, hasNext: false, hasPrev: false },
 
-  fetchInvoices: async () => {
+  fetchInvoices: async (page = 1, limit = 20) => {
     set({ isLoading: true, error: null });
     try {
-      const response = await fetch('/api/invoices');
+      const response = await fetch(`/api/invoices?page=${page}&limit=${limit}`);
       if (!response.ok) {
         throw new Error('Failed to fetch invoices');
       }
-      const apiInvoices = await response.json();
-      const invoices = apiInvoices.map(mapApiToInvoice);
-      set({ invoices, isLoading: false });
+      const json = await response.json();
+      // Handle both old format (array) and new format ({ data, pagination })
+      if (Array.isArray(json)) {
+        const invoices = json.map(mapApiToInvoice);
+        set({ invoices, isLoading: false });
+      } else {
+        const invoices = (json.data || []).map(mapApiToInvoice);
+        set({ 
+          invoices, 
+          pagination: json.pagination || { page: 1, limit: 20, total: 0, totalPages: 1, hasNext: false, hasPrev: false },
+          isLoading: false 
+        });
+      }
     } catch (error) {
       set({ 
         error: error instanceof Error ? error.message : 'Failed to fetch invoices', 

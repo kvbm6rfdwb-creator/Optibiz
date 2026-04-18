@@ -35,6 +35,7 @@ import { Skeleton, SkeletonTable } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/EmptyState';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { toast } from '@/components/Toaster';
+import Pagination from '@/components/Pagination';
 
 // Status badge component
 function StatusBadge({ status }: { status: InvoiceStatus }) {
@@ -430,14 +431,19 @@ export default function InvoicesPage() {
   const [previewInvoice, setPreviewInvoice] = useState<Invoice | null>(null);
   const [statusFilter, setStatusFilter] = useState<InvoiceStatus | 'all'>('all');
   const [deletingInvoiceId, setDeletingInvoiceId] = useState<string | null>(null);
+  
+  // Pagination state
+  const [page, setPage] = useState(1);
+  const LIMIT = 20;
+  const pagination = useInvoiceStore((state) => state.pagination);
 
-  // Fetch invoices on mount
+  // Fetch invoices on mount and when page changes
   useEffect(() => {
-    fetchInvoices().then(() => setIsLoading(false));
-  }, [fetchInvoices]);
+    fetchInvoices(page, LIMIT).then(() => setIsLoading(false));
+  }, [fetchInvoices, page]);
 
-  const loadInvoices = () => {
-    fetchInvoices();
+  const loadInvoices = (currentPage = page) => {
+    fetchInvoices(currentPage, LIMIT);
   };
 
   const handleMarkAsPaid = async (id: string) => {
@@ -727,6 +733,13 @@ export default function InvoicesPage() {
             })}
           </div>
         )}
+        <Pagination
+          page={page}
+          totalPages={pagination.totalPages}
+          total={pagination.total}
+          limit={LIMIT}
+          onPageChange={(newPage) => { setPage(newPage); loadInvoices(newPage); }}
+        />
       </Card>
 
       {/* Modals */}

@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation';
 import { ModuleRouteGuard } from '@/components/ModuleRouteGuard';
 import { toast } from '@/components/Toaster';
 import { Card } from '@/components/ui/card';
+import Pagination from '@/components/Pagination';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useQuoteStore, Quote, QuoteItem, QuoteStatus } from '@/store/useQuoteStore';
 import { useClientStore } from '@/store/useClientStore';
@@ -420,6 +421,7 @@ function QuotesPage() {
     convertToInvoice,
     isLoading,
   } = useQuoteStore();
+  const pagination = useQuoteStore((state) => state.pagination);
   const { getClientsByCompany } = useClientStore();
 
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -427,11 +429,15 @@ function QuotesPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<QuoteStatus | 'all'>('all');
   const [isProcessing, setIsProcessing] = useState(false);
+  
+  // Pagination state
+  const [page, setPage] = useState(1);
+  const LIMIT = 20;
 
-  // Fetch quotes on mount
+  // Fetch quotes on mount and when page changes
   useEffect(() => {
-    fetchQuotes();
-  }, [fetchQuotes]);
+    fetchQuotes(statusFilter === 'all' ? undefined : statusFilter, page, LIMIT);
+  }, [fetchQuotes, page, statusFilter]);
 
   if (!company) return null;
 
@@ -700,6 +706,13 @@ function QuotesPage() {
             })
           )}
         </div>
+        <Pagination
+          page={page}
+          totalPages={pagination.totalPages}
+          total={pagination.total}
+          limit={LIMIT}
+          onPageChange={(newPage) => { setPage(newPage); }}
+        />
       </Card>
 
       {/* Modal */}
