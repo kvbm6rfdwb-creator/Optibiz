@@ -61,6 +61,7 @@ const mapStatusFromApi = (status: string): QuoteStatus => {
     'sent': 'sent',
     'accepted': 'accepted',
     'rejected': 'rejected',
+    'expired': 'expired',
     'converted': 'converted',
   };
   return mapping[status] || 'draft';
@@ -73,6 +74,7 @@ const mapStatusToApi = (status: QuoteStatus): string => {
     'sent': 'sent',
     'accepted': 'accepted',
     'rejected': 'rejected',
+    'expired': 'expired',
     'converted': 'converted',
   };
   return mapping[status];
@@ -97,7 +99,7 @@ const mapQuoteToApi = (input: Omit<Quote, 'id' | 'quote_number' | 'created_at' |
   napomena: input.notes || null,
 });
 
-export type QuoteStatus = 'draft' | 'sent' | 'accepted' | 'rejected' | 'converted';
+export type QuoteStatus = 'draft' | 'sent' | 'accepted' | 'rejected' | 'expired' | 'converted';
 
 export interface QuoteItem {
   id: string;

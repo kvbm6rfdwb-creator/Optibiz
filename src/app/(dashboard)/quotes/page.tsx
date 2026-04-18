@@ -6,7 +6,7 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { ModuleRouteGuard } from '@/components/ModuleRouteGuard';
-import { toast } from 'sonner';
+import { toast } from '@/components/Toaster';
 import { Card } from '@/components/ui/card';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useQuoteStore, Quote, QuoteItem, QuoteStatus } from '@/store/useQuoteStore';
@@ -16,7 +16,7 @@ import {
   FileSignature, Plus, Search, Trash2, Edit2, Eye,
   Send, CheckCircle, XCircle, RefreshCw, FileText,
   Calendar, User, Euro, MoreVertical, ArrowRight, FileCheck,
-  Check, X
+  Check, X, Clock
 } from 'lucide-react';
 
 const statusConfig: Record<QuoteStatus, { label: string; color: string; bg: string; icon: React.ElementType }> = {
@@ -24,6 +24,7 @@ const statusConfig: Record<QuoteStatus, { label: string; color: string; bg: stri
   sent: { label: 'Poslano', color: 'text-blue-600', bg: 'bg-blue-100', icon: Send },
   accepted: { label: 'Prihvaćeno', color: 'text-emerald-600', bg: 'bg-emerald-100', icon: CheckCircle },
   rejected: { label: 'Odbijeno', color: 'text-red-600', bg: 'bg-red-100', icon: XCircle },
+  expired: { label: 'Isteklo', color: 'text-amber-600', bg: 'bg-amber-100', icon: Clock },
   converted: { label: 'Pretvoreno', color: 'text-purple-600', bg: 'bg-purple-100', icon: RefreshCw },
 };
 
@@ -606,18 +607,6 @@ function QuotesPage() {
               <p className="text-sm text-slate-400 mt-1">Kreirajte prvu ponudu</p>
             </div>
           ) : (
-            filteredQuotes.map((quote) => {
-              const StatusIcon = statusConfig[quote.status].icon;
-              return (
-                <div
-                  key={quote.id}
-                  className={`p-4 hover:bg-slate-50 cursor-pointer transition-colors ${quote.status === 'accepted' ? 'border-l-4 border-l-emerald-500' : ''}`}
-                  onClick={() => {
-                    setEditingQuote(quote);
-                    setIsModalOpen(true);
-                  }}
-                >
-                  <div className="flex items-center justify-between">
                     <div className="flex items-center space-x-4">
                       <div className={`p-2 rounded-lg ${statusConfig[quote.status].bg}`}>
                         <StatusIcon size={20} className={statusConfig[quote.status].color} />
