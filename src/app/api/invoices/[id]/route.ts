@@ -12,12 +12,22 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const session = await auth();
     if (!session?.user?.companyId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const invoice = await prisma.invoice.findFirst({
+    let invoice = await prisma.invoice.findFirst({
       where: { id, company_id: session.user.companyId },
       include: { klijent: true },
     });
 
     if (!invoice) return NextResponse.json({ error: "Invoice not found" }, { status: 404 });
+
+    // Auto-update to overdue if sent and past due date
+    if (invoice.status === 'sent' && invoice.datum_dospijeca && new Date(invoice.datum_dospijeca) < new Date()) {
+      invoice = await prisma.invoice.update({
+        where: { id: invoice.id },
+        data: { status: 'overdue' },
+        include: { klijent: true },
+      });
+    }
+
     return NextResponse.json(invoice, { status: 200 });
   } catch (error) {
     return NextResponse.json({ error: "Failed to fetch invoice" }, { status: 500 });

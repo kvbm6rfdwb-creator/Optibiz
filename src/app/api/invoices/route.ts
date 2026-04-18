@@ -23,6 +23,18 @@ export async function GET(request: NextRequest) {
     const where: any = { company_id: companyId };
     if (status) where.status = status;
 
+    // Auto-update overdue invoices: sent + past due date -> overdue
+    await prisma.invoice.updateMany({
+      where: {
+        company_id: companyId,
+        status: 'sent',
+        datum_dospijeca: { lt: new Date() },
+      },
+      data: {
+        status: 'overdue',
+      },
+    });
+
     const [invoices, total] = await Promise.all([
       prisma.invoice.findMany({
         where,
