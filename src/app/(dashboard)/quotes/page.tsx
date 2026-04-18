@@ -513,11 +513,14 @@ function QuotesPage() {
   };
 
   const handleUpdateStatus = async (id: string, status: QuoteStatus) => {
+    console.log('[handleUpdateStatus] called with id:', id, 'status:', status);
     try {
-      await useQuoteStore.getState().updateQuote(id, { status });
+      const result = await useQuoteStore.getState().updateQuoteApi(id, { status });
+      console.log('[handleUpdateStatus] updateQuoteApi result:', result);
       toast.success(`Ponuda označena kao ${status === 'accepted' ? 'prihvaćena' : 'odbijena'}`);
       fetchQuotes();
-    } catch {
+    } catch(err) {
+      console.error('[handleUpdateStatus] error:', err);
       toast.error('Greška pri ažuriranju statusa');
     }
   };
