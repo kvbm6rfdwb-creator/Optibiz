@@ -360,16 +360,7 @@ function QuoteModal({
                   {quote.status === 'draft' && (
                     <button
                       type="button"
-                      onClick={async () => {
-                        console.log('[markAsSent] clicked for quote:', quote.id);
-                        try {
-                          await markAsSent(quote.id);
-                          console.log('[markAsSent] completed');
-                          loadQuotes();
-                        } catch(err) {
-                          console.error('[markAsSent] error:', err);
-                        }
-                      }}
+                      onClick={() => onStatusChange?.(quote.id, 'sent')}
                       className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 flex items-center space-x-2"
                     >
                       <Send size={18} />
