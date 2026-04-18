@@ -6,6 +6,7 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { ModuleRouteGuard } from '@/components/ModuleRouteGuard';
+import { toast } from 'sonner';
 import { Card } from '@/components/ui/card';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useQuoteStore, Quote, QuoteItem, QuoteStatus } from '@/store/useQuoteStore';
@@ -14,7 +15,7 @@ import { useInvoiceStore } from '@/store/useInvoiceStore';
 import {
   FileSignature, Plus, Search, Trash2, Edit2, Eye,
   Send, CheckCircle, XCircle, RefreshCw, FileText,
-  Calendar, User, Euro, MoreVertical, ArrowRight
+  Calendar, User, Euro, MoreVertical, ArrowRight, FileCheck
 } from 'lucide-react';
 
 const statusConfig: Record<QuoteStatus, { label: string; color: string; bg: string; icon: React.ElementType }> = {
@@ -476,14 +477,18 @@ function QuotesPage() {
   };
 
   const handleConvertToInvoice = async (quote: Quote) => {
+    if (!confirm('Pretvoriti ovu ponudu u račun?')) return;
     setIsProcessing(true);
     try {
-      const result = await convertToInvoice(quote.id);
-      if (result.success) {
-        alert(`Ponuda pretvorena u račun! ID: ${result.invoiceId}`);
-      } else {
-        alert(`Greška: ${result.error}`);
-      }
+      const res = await fetch(`/api/quotes/${quote.id}/convert`, { method: 'POST' });
+      if (!res.ok) throw new Error('Failed to convert');
+      const invoice = await res.json();
+      toast.success(`Račun ${invoice.broj_racuna} uspješno kreiran!`);
+      // Refresh quotes list and redirect after 1 second
+      fetchQuotes();
+      setTimeout(() => { window.location.href = '/invoices'; }, 1000);
+    } catch (err) {
+      toast.error('Greška pri pretvorbi ponude u račun');
     } finally {
       setIsProcessing(false);
     }
@@ -588,7 +593,7 @@ function QuotesPage() {
               return (
                 <div
                   key={quote.id}
-                  className="p-4 hover:bg-slate-50 cursor-pointer transition-colors"
+                  className={`p-4 hover:bg-slate-50 cursor-pointer transition-colors ${quote.status === 'accepted' ? 'border-l-4 border-l-emerald-500' : ''}`}
                   onClick={() => {
                     setEditingQuote(quote);
                     setIsModalOpen(true);
@@ -604,6 +609,11 @@ function QuotesPage() {
                           <span className="font-semibold text-slate-900">{quote.quote_number}</span>
                           <span className="text-slate-500">-</span>
                           <span className="text-slate-900">{quote.title}</span>
+                          {quote.status === 'accepted' && (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded text-xs bg-emerald-100 text-emerald-700 ml-2">
+                              Može se pretvoriti
+                            </span>
+                          )}
                         </div>
                         <div className="flex items-center space-x-4 mt-1 text-sm text-slate-500">
                           <span className="flex items-center">
@@ -619,6 +629,20 @@ function QuotesPage() {
                       </div>
                     </div>
                     <div className="text-right">
+                      <div className="flex items-center space-x-2 mb-2">
+                        {quote.status === 'accepted' && (
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleConvertToInvoice(quote);
+                            }}
+                            className="p-2 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors"
+                            title="Pretvori u Račun"
+                          >
+                            <FileCheck size={18} />
+                          </button>
+                        )}
+                      </div>
                       <p className="font-bold text-slate-900">€{quote.total.toFixed(2)}</p>
                       <span className={`inline-block px-2 py-0.5 rounded text-xs ${statusConfig[quote.status].bg} ${statusConfig[quote.status].color}`}>
                         {statusConfig[quote.status].label}
@@ -642,8 +666,8 @@ function QuotesPage() {
         quote={editingQuote}
         onSave={handleSaveQuote}
         onDelete={async (id) => { await deleteQuoteApi(id); }}
-        clients={companyClients}
         onConvert={handleConvertToInvoice}
+        clients={companyClients}
         onStatusChange={handleStatusChange}
       />
     </div>
