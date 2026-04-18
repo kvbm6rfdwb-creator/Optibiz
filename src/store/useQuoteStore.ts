@@ -253,6 +253,7 @@ export const useQuoteStore = create<QuoteState>((set, get) => ({
   },
 
   updateQuoteApi: async (id, updates) => {
+    console.log('[updateQuoteApi] PUT to /api/quotes/', id, 'body:', JSON.stringify(updates));
     set({ isLoading: true, error: null });
     try {
       const response = await fetch(`/api/quotes/${id}`, {
@@ -432,9 +433,9 @@ export const useQuoteStore = create<QuoteState>((set, get) => ({
   },
 
   markAsSent: async (id) => {
-    const result = await get().updateQuoteApi(id, {
-      status: 'sent',
-    });
+    console.log('[store markAsSent] calling updateQuoteApi with id:', id);
+    const result = await get().updateQuoteApi(id, { status: 'sent' });
+    console.log('[store markAsSent] done, result:', result);
     return result;
   },
 
