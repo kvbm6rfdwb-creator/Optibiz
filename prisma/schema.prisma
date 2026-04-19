@@ -47,11 +47,14 @@ model User {
   password_hash String?
   emailVerified DateTime? @map("email_verified")
   image         String?
+  role          String    @default("employee")
+  companyId     String?   @map("company_id")
   created_at    DateTime  @default(now())
 
   accounts      Account[]
   sessions      Session[]
-  ownedCompany  Company?
+  ownedCompany  Company?  @relation("OwnedCompany")
+  company       Company?  @relation(fields: [companyId], references: [id], onDelete: SetNull)
 
   @@map("users")
 }
@@ -76,7 +79,7 @@ model Company {
   created_at    DateTime @default(now())
 
   owner_id String @unique
-  owner    User   @relation(fields: [owner_id], references: [id])
+  owner    User   @relation("OwnedCompany", fields: [owner_id], references: [id])
 
   clients      Client[]
   invoices     Invoice[]
@@ -101,7 +104,29 @@ model Company {
   // Expenses
   expenses           Expense[]
 
+  // Invitations
+  invitations        Invitation[]
+
+  // Employees
+  users              User[]
+
   @@map("companies")
+}
+
+model Invitation {
+  id          String   @id @default(cuid())
+  company_id  String
+  company     Company  @relation(fields: [company_id], references: [id], onDelete: Cascade)
+  email       String
+  role        String   @default("employee")
+  token       String   @unique @default(cuid())
+  accepted    Boolean  @default(false)
+  expires_at  DateTime
+  created_at  DateTime @default(now())
+
+  @@index([company_id, accepted])
+  @@index([token])
+  @@map("invitations")
 }
 
 model Expense {

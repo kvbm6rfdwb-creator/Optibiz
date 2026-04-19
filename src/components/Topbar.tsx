@@ -5,7 +5,8 @@
 
 import React from 'react';
 import { Company, User } from '@/types';
-import { Bell, Search, UserCircle } from 'lucide-react';
+import { Search, UserCircle } from 'lucide-react';
+import NotificationBell from './NotificationBell';
 
 interface TopbarProps {
   company: Company;
@@ -37,10 +38,7 @@ export default function Topbar({ company, user }: TopbarProps) {
 
         {/* Right: Notifications & User */}
         <div className="flex items-center space-x-4">
-          <button className="relative p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors">
-            <Bell size={20} />
-            <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full"></span>
-          </button>
+          <NotificationBell />
           
           <div className="flex items-center space-x-3">
             <div className="text-right hidden sm:block">

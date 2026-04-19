@@ -4,6 +4,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
+import { clientSchema } from "@/lib/validations";
 
 // GET /api/clients - List all clients for the user's company
 export async function GET(request: NextRequest) {
@@ -62,24 +63,26 @@ export async function POST(request: NextRequest) {
     const companyId = session.user.companyId;
     const body = await request.json();
 
-    // Validate required fields
-    if (!body.ime || !body.prezime) {
+    // Validate with Zod
+    const result = clientSchema.safeParse(body);
+    if (!result.success) {
       return NextResponse.json(
-        { error: "Ime i prezime su obavezni" },
+        { error: "Neispravni podaci", details: result.error.flatten() },
         { status: 400 }
       );
     }
+    const data = result.data;
 
     const client = await prisma.client.create({
       data: {
         company_id: companyId,
-        ime: body.ime,
-        prezime: body.prezime,
-        email: body.email || null,
-        telefon: body.telefon || null,
-        oib: body.oib || null,
-        adresa: body.adresa || null,
-        grad: body.grad || null,
+        ime: data.ime,
+        prezime: data.prezime,
+        email: data.email || null,
+        telefon: data.telefon || null,
+        oib: data.oib || null,
+        adresa: data.adresa || null,
+        grad: data.grad || null,
         postanski_broj: body.postanski_broj || null,
         drzava: body.drzava || "Hrvatska",
         napomena: body.napomena || null,

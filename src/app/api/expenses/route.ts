@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { auth } from '@/lib/auth';
+import { expenseSchema } from '@/lib/validations';
 
 // GET - List expenses with pagination and filters
 export async function GET(request: NextRequest) {

@@ -4,6 +4,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
+import { invoiceSchema } from "@/lib/validations";
 
 // GET /api/invoices - List all invoices for the user's company
 export async function GET(request: NextRequest) {
@@ -79,32 +80,15 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     console.log('[POST /api/invoices] body:', JSON.stringify(body));
 
-    if (!body.klijent_id) {
-      return NextResponse.json({ error: "Klijent je obavezan" }, { status: 400 });
+    // Validate with Zod
+    const result = invoiceSchema.safeParse(body);
+    if (!result.success) {
+      return NextResponse.json(
+        { error: "Neispravni podaci", details: result.error.flatten() },
+        { status: 400 }
+      );
     }
-
-    // Validate line items (stavke)
-    if (body.stavke !== undefined) {
-      if (!Array.isArray(body.stavke) || body.stavke.length === 0) {
-        return NextResponse.json({ error: 'Neispravne stavke računa' }, { status: 400 });
-      }
-
-      for (const item of body.stavke) {
-        const naziv = item.naziv || item.description || '';
-        const kolicina = item.kolicina || item.quantity || 0;
-        const cijena = item.cijena || item.unit_price || item.ukupno || 0;
-
-        if (!naziv || naziv.toString().trim() === '') {
-          return NextResponse.json({ error: 'Neispravne stavke računa' }, { status: 400 });
-        }
-        if (kolicina <= 0) {
-          return NextResponse.json({ error: 'Neispravne stavke računa' }, { status: 400 });
-        }
-        if (cijena < 0) {
-          return NextResponse.json({ error: 'Neispravne stavke računa' }, { status: 400 });
-        }
-      }
-    }
+    const data = result.data;
 
     // Auto-generate invoice number if not provided
     let broj_racuna = body.broj_racuna;

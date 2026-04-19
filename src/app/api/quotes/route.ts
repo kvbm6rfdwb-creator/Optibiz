@@ -3,6 +3,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
+import { quoteSchema } from "@/lib/validations";
 
 export async function GET(request: NextRequest) {
   try {
@@ -64,10 +65,15 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     console.log('QUOTES POST - BODY:', JSON.stringify(body));
 
-    if (!body.klijent_id || !body.broj_ponude) {
-      console.log('QUOTES POST - ERROR: Missing required fields');
-      return NextResponse.json({ error: "Klijent i broj ponude su obavezni" }, { status: 400 });
+    // Validate with Zod
+    const result = quoteSchema.safeParse(body);
+    if (!result.success) {
+      return NextResponse.json(
+        { error: "Neispravni podaci", details: result.error.flatten() },
+        { status: 400 }
+      );
     }
+    const data = result.data;
 
     // Validate line items (stavke)
     if (body.stavke !== undefined) {
