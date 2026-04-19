@@ -26,7 +26,8 @@ import {
   Euro,
   AlertCircle,
   Printer,
-  Edit3
+  Edit3,
+  RefreshCw
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import InvoiceDetailModal from '@/components/InvoiceDetailModal';
@@ -198,6 +199,9 @@ function InvoiceFormModal({
   });
   const [notes, setNotes] = useState('');
   const [terms, setTerms] = useState('Plaćanje u roku od 14 dana');
+  const [isRecurring, setIsRecurring] = useState(false);
+  const [recurringPeriod, setRecurringPeriod] = useState<'monthly' | 'quarterly' | 'yearly'>('monthly');
+  const [recurringEnd, setRecurringEnd] = useState('');
 
   if (!isOpen) return null;
 
@@ -247,6 +251,9 @@ function InvoiceFormModal({
       due_date: dueDate,
       notes,
       terms,
+      is_recurring: isRecurring,
+      recurring_period: isRecurring ? recurringPeriod : undefined,
+      recurring_end: isRecurring && recurringEnd ? recurringEnd : undefined,
     });
     onClose();
   };
@@ -359,6 +366,50 @@ function InvoiceFormModal({
                 className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500"
                 placeholder="Uvjeti plaćanja..."
               />
+            </div>
+
+            {/* Recurring Invoice Section */}
+            <div className="border-t border-slate-200 pt-4">
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={isRecurring}
+                  onChange={(e) => setIsRecurring(e.target.checked)}
+                  className="w-4 h-4 text-cyan-600 rounded focus:ring-cyan-500"
+                />
+                <span className="text-sm font-medium text-slate-700">Ponavljajući račun</span>
+                <RefreshCw size={16} className="text-purple-500" />
+              </label>
+
+              {isRecurring && (
+                <div className="mt-3 space-y-3 pl-6">
+                  <div>
+                    <label className="block text-sm font-medium text-slate-700 mb-1">
+                      Period ponavljanja
+                    </label>
+                    <select
+                      value={recurringPeriod}
+                      onChange={(e) => setRecurringPeriod(e.target.value as 'monthly' | 'quarterly' | 'yearly')}
+                      className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500"
+                    >
+                      <option value="monthly">Mjesečno</option>
+                      <option value="quarterly">Kvartalno</option>
+                      <option value="yearly">Godišnje</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-slate-700 mb-1">
+                      Datum završetka (opcionalno)
+                    </label>
+                    <input
+                      type="date"
+                      value={recurringEnd}
+                      onChange={(e) => setRecurringEnd(e.target.value)}
+                      className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500"
+                    />
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Actions */}
@@ -504,6 +555,23 @@ export default function InvoicesPage() {
     }
   };
 
+  const handleGenerateRecurring = async () => {
+    try {
+      const response = await fetch('/api/invoices/generate-recurring', {
+        method: 'POST',
+      });
+      const data = await response.json();
+      if (response.ok) {
+        toast.success(`Generirano ${data.generated} novih računa`);
+        loadInvoices();
+      } else {
+        toast.error(data.error || 'Greška pri generiranju računa');
+      }
+    } catch {
+      toast.error('Greška pri generiranju računa');
+    }
+  };
+
   // Get company invoices
   const companyInvoices = useMemo(() => {
     // In real app, filter by company_id from auth store
@@ -583,13 +651,23 @@ export default function InvoicesPage() {
           <h1 className="text-2xl font-bold text-slate-900">Računi</h1>
           <p className="text-slate-500 mt-1">Izdavanje računa i praćenje plaćanja</p>
         </div>
-        <Button
-          onClick={() => setIsAddModalOpen(true)}
-          className="flex items-center justify-center gap-2"
-        >
-          <Plus size={20} />
-          <span>Novi račun</span>
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            onClick={handleGenerateRecurring}
+            variant="outline"
+            className="flex items-center justify-center gap-2"
+          >
+            <RefreshCw size={20} />
+            <span>Generiraj ponavljajuće</span>
+          </Button>
+          <Button
+            onClick={() => setIsAddModalOpen(true)}
+            className="flex items-center justify-center gap-2"
+          >
+            <Plus size={20} />
+            <span>Novi račun</span>
+          </Button>
+        </div>
       </div>
 
       {/* Stats */}
@@ -663,6 +741,12 @@ export default function InvoicesPage() {
                       <div className="flex items-center gap-3 flex-wrap">
                         <h3 className="font-semibold text-slate-900">{invoice.invoice_number}</h3>
                         <StatusBadge status={invoice.status} />
+                        {(invoice as any).is_recurring && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-purple-100 text-purple-700">
+                            <RefreshCw size={12} />
+                            Ponavljajući
+                          </span>
+                        )}
                       </div>
                       <div className="flex items-center gap-4 text-sm text-slate-500 mt-1">
                         <span className="flex items-center gap-1">

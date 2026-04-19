@@ -144,6 +144,12 @@ model Invoice {
   napomena       String?
   created_at     DateTime      @default(now())
 
+  // Recurring invoice fields
+  is_recurring     Boolean   @default(false)
+  recurring_period String?   // "monthly" | "quarterly" | "yearly"
+  recurring_end    DateTime?
+  last_generated   DateTime?
+
   @@map("invoices")
 }
 

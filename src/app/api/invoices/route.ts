@@ -141,6 +141,9 @@ export async function POST(request: NextRequest) {
         ukupno_s_pdv: ukupno_s_pdv,
         status: body.status || "draft",
         napomena: body.napomena || null,
+        is_recurring: body.is_recurring || false,
+        recurring_period: body.recurring_period || null,
+        recurring_end: body.recurring_end ? new Date(body.recurring_end) : null,
       },
     });
 

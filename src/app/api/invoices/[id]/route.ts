@@ -49,6 +49,11 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     if (body.datum_izdavanja !== undefined) updateData.datum_izdavanja = new Date(body.datum_izdavanja);
     if (body.klijent_id !== undefined) updateData.klijent_id = body.klijent_id;
 
+    // Recurring fields
+    if (body.is_recurring !== undefined) updateData.is_recurring = body.is_recurring;
+    if (body.recurring_period !== undefined) updateData.recurring_period = body.recurring_period;
+    if (body.recurring_end !== undefined) updateData.recurring_end = body.recurring_end ? new Date(body.recurring_end) : null;
+
     if (body.stavke !== undefined) {
       // Validate line items if provided
       if (!Array.isArray(body.stavke) || body.stavke.length === 0) {

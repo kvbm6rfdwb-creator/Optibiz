@@ -347,4 +347,7 @@ export interface InvoiceCreateInput {
   due_date: string;
   notes?: string;
   terms?: string;
+  is_recurring?: boolean;
+  recurring_period?: 'monthly' | 'quarterly' | 'yearly';
+  recurring_end?: string;
 }
