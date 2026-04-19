@@ -703,6 +703,52 @@ export default function InvoicesPage() {
     }
   };
 
+  // Export filtered invoices as CSV
+  const exportCSV = () => {
+    if (filteredInvoices.length === 0) return;
+
+    const headers = ['Broj računa', 'Klijent', 'Datum izdavanja', 'Datum dospijeća', 'Iznos bez PDV (EUR)', 'PDV (EUR)', 'Ukupno (EUR)', 'Status'];
+    
+    const rows = filteredInvoices.map((inv) => {
+      const client = getClientById(inv.client_id);
+      const clientName = client ? `${client.first_name} ${client.last_name}` : 'Nepoznati klijent';
+      const subtotal = inv.items.reduce((sum, item) => sum + (item.quantity * item.unit_price), 0);
+      const vatAmount = inv.total - subtotal;
+      
+      const statusLabels: Record<string, string> = {
+        draft: 'Nacrt',
+        sent: 'Poslano',
+        paid: 'Plaćeno',
+        overdue: 'Dospjelo',
+        cancelled: 'Otkazano',
+      };
+
+      return [
+        inv.invoice_number,
+        clientName,
+        new Date(inv.issue_date).toLocaleDateString('hr-HR'),
+        inv.due_date ? new Date(inv.due_date).toLocaleDateString('hr-HR') : '-',
+        subtotal.toFixed(2),
+        vatAmount.toFixed(2),
+        inv.total.toFixed(2),
+        statusLabels[inv.status] || inv.status,
+      ];
+    });
+
+    const csvContent = [
+      headers.join(','),
+      ...rows.map((r) => r.join(',')),
+    ].join('\n');
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `racuni-${new Date().toISOString().split('T')[0]}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
   // Get company invoices
   const companyInvoices = useMemo(() => {
     // In real app, filter by company_id from auth store
@@ -783,6 +829,15 @@ export default function InvoicesPage() {
           <p className="text-slate-500 mt-1">Izdavanje računa i praćenje plaćanja</p>
         </div>
         <div className="flex items-center gap-2">
+          <Button
+            onClick={exportCSV}
+            variant="outline"
+            className="flex items-center justify-center gap-2"
+            disabled={filteredInvoices.length === 0}
+          >
+            <Download size={20} />
+            <span>Export CSV</span>
+          </Button>
           <Button
             onClick={handleGenerateRecurring}
             variant="outline"

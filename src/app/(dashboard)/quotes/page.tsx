@@ -17,7 +17,7 @@ import {
   FileSignature, Plus, Search, Trash2, Edit2, Eye,
   Send, CheckCircle, XCircle, RefreshCw, FileText,
   Calendar, User, Euro, MoreVertical, ArrowRight, FileCheck,
-  Check, X, Clock, Mail, Loader2
+  Check, X, Clock, Mail, Loader2, Download
 } from 'lucide-react';
 
 const statusConfig: Record<QuoteStatus, { label: string; color: string; bg: string; icon: React.ElementType }> = {
@@ -576,6 +576,44 @@ function QuotesPage() {
     }
   };
 
+  // Export filtered quotes as CSV
+  const exportCSV = () => {
+    if (filteredQuotes.length === 0) return;
+
+    const headers = ['Broj ponude', 'Klijent', 'Datum izdavanja', 'Rok valjanosti', 'Ukupno (EUR)', 'Status'];
+    
+    const statusLabels: Record<string, string> = {
+      draft: 'Nacrt',
+      sent: 'Poslano',
+      accepted: 'Prihvaćeno',
+      rejected: 'Odbijeno',
+      expired: 'Isteklo',
+      converted: 'Pretvoreno',
+    };
+
+    const rows = filteredQuotes.map((quote) => [
+      quote.quote_number,
+      quote.client_name || 'Nepoznati klijent',
+      new Date(quote.created_at).toLocaleDateString('hr-HR'),
+      quote.valid_until ? new Date(quote.valid_until).toLocaleDateString('hr-HR') : '-',
+      quote.total.toFixed(2),
+      statusLabels[quote.status] || quote.status,
+    ]);
+
+    const csvContent = [
+      headers.join(','),
+      ...rows.map((r) => r.join(',')),
+    ].join('\n');
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `ponude-${new Date().toISOString().split('T')[0]}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -584,16 +622,26 @@ function QuotesPage() {
           <h1 className="text-2xl font-bold text-slate-900">Ponude</h1>
           <p className="text-slate-500 mt-1">Upravljanje ponudama za klijente</p>
         </div>
-        <button
-          onClick={() => {
-            setEditingQuote(null);
-            setIsModalOpen(true);
-          }}
-          className="flex items-center space-x-2 px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors"
-        >
-          <Plus size={20} />
-          <span>Nova ponuda</span>
-        </button>
+        <div className="flex items-center space-x-2">
+          <button
+            onClick={exportCSV}
+            disabled={filteredQuotes.length === 0}
+            className="flex items-center space-x-2 px-4 py-2 border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <Download size={20} />
+            <span>Export CSV</span>
+          </button>
+          <button
+            onClick={() => {
+              setEditingQuote(null);
+              setIsModalOpen(true);
+            }}
+            className="flex items-center space-x-2 px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors"
+          >
+            <Plus size={20} />
+            <span>Nova ponuda</span>
+          </button>
+        </div>
       </div>
 
       {/* Stats */}
