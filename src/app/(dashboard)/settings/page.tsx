@@ -3,15 +3,16 @@
 
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { useAuthStore } from '@/store/useAuthStore';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { 
-  Calendar, KanbanSquare, Store, Users, Factory, 
+import { toast } from '@/components/Toaster';
+import {
+  Calendar, KanbanSquare, Store, Users, Factory,
   UtensilsCrossed, BedDouble, Sparkles, Save,
-  RotateCcw, AlertCircle, Building2, CreditCard, MapPin, 
-  Mail, Phone, Globe, Upload
+  RotateCcw, AlertCircle, Building2, CreditCard, MapPin,
+  Mail, Phone, Globe, Upload, Loader2
 } from 'lucide-react';
 
 interface ModuleToggleProps {
@@ -92,41 +93,94 @@ export default function SettingsPage() {
       logoPreview !== company.logo
     );
   }, [companyForm, logoPreview, company]);
-  
+
+  const [isUploading, setIsUploading] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+
   // Handle logo upload
-  const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setLogoPreview(reader.result as string);
-      };
-      reader.readAsDataURL(file);
+    if (!file) return;
+
+    // Validate file type
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/svg+xml', 'image/svg'];
+    if (!allowedTypes.includes(file.type)) {
+      toast.error('Neispravan format datoteke. Dozvoljeni formati: PNG, JPG, WebP, SVG');
+      return;
+    }
+
+    // Validate size (max 2MB)
+    if (file.size > 2 * 1024 * 1024) {
+      toast.error('Datoteka je prevelika. Maksimalna veličina: 2MB');
+      return;
+    }
+
+    setIsUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+
+      const response = await fetch('/api/upload', {
+        method: 'POST',
+        body: formData,
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.error || 'Upload failed');
+      }
+
+      const { url } = await response.json();
+      setLogoPreview(url);
+      toast.success('Logo uspješno učitan!');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Greška pri uploadu loga');
+    } finally {
+      setIsUploading(false);
     }
   };
-  
+
   // Handle company profile update
-  const handleCompanyUpdate = (e: React.FormEvent) => {
+  const handleCompanyUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!company) return;
-    
-    // Update company in auth store
-    useAuthStore.setState((state) => ({
-      company: state.company ? {
-        ...state.company,
-        name: companyForm.name,
-        oib: companyForm.oib,
-        iban: companyForm.iban,
-        address: companyForm.address,
-        email: companyForm.email,
-        phone: companyForm.phone,
-        website: companyForm.website,
-        logo: logoPreview || undefined,
-      } : null,
-    }));
-    
-    // Show success notification (in real app, use toast)
-    alert('Podaci tvrtke su uspješno spremljeni!');
+
+    setIsSaving(true);
+    try {
+      const response = await fetch('/api/company', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: companyForm.name,
+          oib: companyForm.oib,
+          adresa: companyForm.address,
+          email: companyForm.email,
+          phone: companyForm.phone,
+          website: companyForm.website,
+          logo: logoPreview || null,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to update company');
+      }
+
+      const updatedCompany = await response.json();
+
+      // Update company in auth store
+      useAuthStore.setState((state) => ({
+        company: state.company ? {
+          ...state.company,
+          ...updatedCompany,
+        } : null,
+      }));
+
+      toast.success('Podaci tvrtke su uspješno spremljeni!');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Greška pri spremanju podataka');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   if (!company) return null;
@@ -252,26 +306,32 @@ export default function SettingsPage() {
           {/* Logo Upload */}
           <div className="flex items-center gap-4 mb-6">
             <div className="relative">
-              <div className="w-20 h-20 bg-slate-100 rounded-lg flex items-center justify-center overflow-hidden">
-                {logoPreview ? (
-                  <img src={logoPreview} alt="Logo" className="w-full h-full object-cover" />
+              <div className={`w-24 h-24 bg-slate-100 rounded-xl flex items-center justify-center overflow-hidden border-2 border-dashed ${logoPreview ? 'border-slate-300' : 'border-slate-300'}`}>
+                {isUploading ? (
+                  <Loader2 className="w-8 h-8 text-slate-400 animate-spin" />
+                ) : logoPreview ? (
+                  <img src={logoPreview} alt="Logo tvrtke" className="w-full h-full object-contain" />
                 ) : (
-                  <Building2 className="w-8 h-8 text-slate-400" />
+                  <Building2 className="w-10 h-10 text-slate-300" />
                 )}
               </div>
-              <label className="absolute -bottom-2 -right-2 p-1.5 bg-cyan-600 text-white rounded-full cursor-pointer hover:bg-cyan-700">
-                <Upload size={14} />
+              <label className={`absolute -bottom-2 -right-2 p-2 bg-cyan-600 text-white rounded-full cursor-pointer hover:bg-cyan-700 shadow-md transition-colors ${isUploading ? 'opacity-50 cursor-not-allowed' : ''}`}>
+                {isUploading ? <Loader2 size={16} className="animate-spin" /> : <Upload size={16} />}
                 <input
                   type="file"
-                  accept="image/*"
+                  accept="image/png,image/jpeg,image/webp,image/svg+xml"
                   className="hidden"
                   onChange={handleLogoUpload}
+                  disabled={isUploading}
                 />
               </label>
             </div>
             <div className="flex-1">
               <p className="text-sm font-medium text-slate-700">Logo tvrtke</p>
-              <p className="text-xs text-slate-500">Preporučena veličina: 200x200px, max 2MB</p>
+              <p className="text-xs text-slate-500">Prihvaćeni formati: PNG, JPG, WebP, SVG (max 2MB)</p>
+              {logoPreview && logoPreview !== company?.logo && (
+                <p className="text-xs text-emerald-600 mt-1">Logo učitan. Spremite promjene.</p>
+              )}
             </div>
           </div>
 
@@ -385,10 +445,19 @@ export default function SettingsPage() {
           <div className="pt-4">
             <button
               type="submit"
-              disabled={!hasCompanyChanges}
-              className="px-6 py-2 bg-cyan-600 text-white rounded-lg hover:bg-cyan-700 disabled:bg-slate-300 disabled:cursor-not-allowed"
+              disabled={!hasCompanyChanges || isSaving}
+              className="px-6 py-2 bg-cyan-600 text-white rounded-lg hover:bg-cyan-700 disabled:bg-slate-300 disabled:cursor-not-allowed flex items-center gap-2"
             >
-              {hasCompanyChanges ? 'Spremi promjene' : 'Nema promjena'}
+              {isSaving ? (
+                <>
+                  <Loader2 size={18} className="animate-spin" />
+                  Spremanje...
+                </>
+              ) : hasCompanyChanges ? (
+                'Spremi promjene'
+              ) : (
+                'Nema promjena'
+              )}
             </button>
           </div>
         </form>

@@ -72,6 +72,7 @@ model Company {
   oib           String?
   industry_code String?
   feature_flags Json?    @default("{}")
+  logo          String? // URL to logo image
   created_at    DateTime @default(now())
 
   owner_id String @unique

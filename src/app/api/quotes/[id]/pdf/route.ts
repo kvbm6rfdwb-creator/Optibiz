@@ -5,6 +5,29 @@ export const runtime = 'nodejs';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { auth } from '@/lib/auth';
+import { readFile } from 'fs/promises';
+import { join } from 'path';
+
+// Helper function to convert logo URL to base64
+async function getLogoBase64(logoUrl: string | null | undefined): Promise<string | null> {
+  if (!logoUrl) return null;
+
+  try {
+    if (logoUrl.startsWith('/')) {
+      // Local file from public directory
+      const filepath = join(process.cwd(), 'public', logoUrl);
+      const buffer = await readFile(filepath);
+      const ext = logoUrl.split('.').pop()?.toLowerCase() || 'png';
+      const mimeType = ext === 'svg' || ext === 'svg+xml' ? 'image/svg+xml' : `image/${ext === 'jpg' ? 'jpeg' : ext}`;
+      return `data:${mimeType};base64,${buffer.toString('base64')}`;
+    }
+    // External URL - return as is
+    return logoUrl;
+  } catch (error) {
+    console.error('Error loading logo:', error);
+    return null;
+  }
+}
 
 export async function GET(
   request: NextRequest,
@@ -51,6 +74,9 @@ export async function GET(
     // Parse stavke from JSON
     const stavke = Array.isArray(quote.stavke) ? quote.stavke : [];
     const formatDate = (date: Date | null) => date ? new Date(date).toLocaleDateString('hr-HR') : 'N/A';
+
+    // Get logo as base64 for PDF
+    const logoBase64 = await getLogoBase64(quote.company?.logo);
 
     // Generate HTML for PDF
     const html = `
@@ -147,23 +173,38 @@ export async function GET(
     
     pdfMake.default.vfs = pdfFonts.default.vfs;
 
+    // Build company info stack with optional logo
+    const companyInfoStack: any[] = [];
+
+    if (logoBase64) {
+      companyInfoStack.push({
+        image: logoBase64,
+        width: 120,
+        margin: [0, 0, 0, 10],
+      });
+    } else {
+      companyInfoStack.push({ text: 'Ponuda', style: 'title' });
+    }
+
+    companyInfoStack.push(
+      { text: quote.company?.name || '', style: 'companyName' },
+      quote.company?.oib ? { text: `OIB: ${quote.company.oib}` } : {},
+      quote.company?.adresa ? { text: quote.company.adresa } : {},
+      quote.company?.grad ? { text: quote.company.grad } : {},
+      quote.company?.email ? { text: quote.company.email } : {}
+    );
+
     const docDefinition = {
       content: [
         {
           columns: [
             {
-              stack: [
-                { text: 'Ponuda', style: 'title' },
-                { text: quote.company?.name || '' },
-                quote.company?.oib ? { text: `OIB: ${quote.company.oib}` } : {},
-                quote.company?.adresa ? { text: quote.company.adresa } : {},
-                quote.company?.grad ? { text: quote.company.grad } : {},
-                quote.company?.email ? { text: quote.company.email } : {},
-              ],
+              stack: companyInfoStack,
               width: '*',
             },
             {
               stack: [
+                ...(logoBase64 ? [{ text: 'Ponuda', style: 'title' }] : []),
                 { text: 'Broj ponude:', style: 'label' },
                 { text: quote.broj_ponude, style: 'value' },
                 { text: 'Datum:', style: 'label' },
@@ -226,6 +267,7 @@ export async function GET(
       ],
       styles: {
         title: { fontSize: 24, bold: true, margin: [0, 0, 0, 10] },
+        companyName: { fontSize: 14, bold: true, margin: [0, 5, 0, 2] },
         label: { bold: true, margin: [0, 5, 0, 2] },
         value: { margin: [0, 0, 0, 5] },
         tableHeader: { bold: true, fillColor: '#f0f0f0' },

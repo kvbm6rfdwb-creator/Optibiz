@@ -21,10 +21,16 @@ export async function PUT(request: NextRequest) {
 
     // Build update data dynamically
     const updateData: any = {};
-    
+
     if (body.name !== undefined) updateData.name = body.name;
     if (body.oib !== undefined) updateData.oib = body.oib;
     if (body.industry_code !== undefined) updateData.industry_code = body.industry_code;
+    if (body.logo !== undefined) updateData.logo = body.logo;
+    if (body.adresa !== undefined) updateData.adresa = body.adresa;
+    if (body.grad !== undefined) updateData.grad = body.grad;
+    if (body.email !== undefined) updateData.email = body.email;
+    if (body.phone !== undefined) updateData.phone = body.phone;
+    if (body.website !== undefined) updateData.website = body.website;
     if (body.feature_flags !== undefined) {
       // Merge existing flags with new ones
       const existing = await prisma.company.findUnique({
