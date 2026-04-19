@@ -28,6 +28,7 @@ export async function GET() {
     pendingTasks,
     recentInvoices,
     recentClients,
+    monthlyExpenses,
   ] = await Promise.all([
     // Total revenue from paid invoices
     prisma.invoice.aggregate({
@@ -86,6 +87,14 @@ export async function GET() {
       orderBy: { created_at: 'desc' },
       take: 5,
     }),
+    // Monthly expenses
+    prisma.expense.aggregate({
+      where: {
+        company_id: companyId,
+        datum: { gte: startOfMonth },
+      },
+      _sum: { ukupno: true },
+    }),
   ]);
 
   return NextResponse.json({
@@ -118,5 +127,6 @@ export async function GET() {
       email: c.email,
       created_at: c.created_at,
     })),
+    monthlyExpenses: Number(monthlyExpenses._sum?.ukupno || 0),
   });
 }

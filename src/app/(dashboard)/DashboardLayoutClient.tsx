@@ -53,6 +53,7 @@ export default function DashboardLayoutClient({
       { name: 'Pregled', href: '/', icon: 'LayoutDashboard' },
       { name: 'Klijenti', href: '/clients', icon: 'Users' },
       { name: 'Računi', href: '/invoices', icon: 'FileText' },
+      { name: 'Troškovi', href: '/expenses', icon: 'Receipt' },
       { name: 'Izvješća', href: '/reports', icon: 'BarChart2' },
     ];
 

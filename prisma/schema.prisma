@@ -98,7 +98,29 @@ model Company {
   productionOrders   ProductionOrder[]
   qualityChecks      QualityCheck[]
 
+  // Expenses
+  expenses           Expense[]
+
   @@map("companies")
+}
+
+model Expense {
+  id          String   @id @default(cuid())
+  company_id  String
+  company     Company  @relation(fields: [company_id], references: [id], onDelete: Cascade)
+  datum       DateTime
+  iznos       Float
+  pdv         Float    @default(0)
+  ukupno      Float
+  kategorija  String
+  opis        String?
+  dobavljac   String?
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+
+  @@index([company_id, datum])
+  @@index([kategorija])
+  @@map("expenses")
 }
 
 model Client {

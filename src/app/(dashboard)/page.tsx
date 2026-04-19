@@ -13,6 +13,7 @@ import {
   Plus,
   ArrowRight,
   TrendingUp,
+  TrendingDown,
   Euro,
   Receipt,
   Clock,
@@ -26,6 +27,7 @@ interface DashboardStats {
     thisMonth: number;
     outstanding: number;
   };
+  monthlyExpenses: number;
   counts: {
     clients: number;
     invoices: number;
@@ -250,6 +252,13 @@ export default function DashboardPage() {
               icon={AlertCircle}
               color="bg-red-500"
               href="/invoices"
+            />
+            <KpiCard
+              title="Troškovi ovaj mjesec"
+              value={formatAmount(stats?.monthlyExpenses || 0)}
+              icon={TrendingDown}
+              color="bg-rose-500"
+              href="/expenses"
             />
           </>
         )}

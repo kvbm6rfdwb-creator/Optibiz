@@ -6,12 +6,14 @@ import { Button } from '@/components/ui/button';
 import {
   BarChart3,
   TrendingUp,
+  TrendingDown,
   Users,
   FileText,
   DollarSign,
   Calendar,
   ChevronDown,
-  Download
+  Download,
+  Receipt
 } from 'lucide-react';
 import {
   BarChart,
@@ -44,11 +46,14 @@ interface ReportData {
     invoiceCount: number;
     paidCount: number;
     overdueCount: number;
+    totalExpenses: number;
+    netProfit: number;
   };
   byMonth: Array<{
     month: string;
     invoiced: number;
     paid: number;
+    expenses: number;
     count: number;
   }>;
   byStatus: Array<{
@@ -227,11 +232,17 @@ export default function ReportsPage() {
           color="bg-amber-500"
         />
         <SummaryCard
-          title="Broj računa"
-          value={summary.invoiceCount.toString()}
-          subtitle={`${summary.paidCount} plaćenih, ${summary.overdueCount} dospjelih`}
-          icon={Calendar}
-          color="bg-purple-500"
+          title="Ukupni troškovi"
+          value={formatCurrency(summary.totalExpenses)}
+          icon={Receipt}
+          color="bg-rose-500"
+        />
+        <SummaryCard
+          title="Neto dobit"
+          value={formatCurrency(summary.netProfit)}
+          subtitle={`${summary.netProfit >= 0 ? 'Profit' : 'Gubitak'}`}
+          icon={TrendingDown}
+          color={summary.netProfit >= 0 ? 'bg-emerald-500' : 'bg-red-500'}
         />
       </div>
 
@@ -269,16 +280,22 @@ export default function ReportsPage() {
                 }}
               />
               <Legend />
-              <Bar 
-                dataKey="invoiced" 
-                name="Fakturirano" 
-                fill="#64748b" 
+              <Bar
+                dataKey="invoiced"
+                name="Fakturirano"
+                fill="#64748b"
                 radius={[4, 4, 0, 0]}
               />
-              <Bar 
-                dataKey="paid" 
-                name="Plaćeno" 
-                fill="#10b981" 
+              <Bar
+                dataKey="paid"
+                name="Plaćeno"
+                fill="#10b981"
+                radius={[4, 4, 0, 0]}
+              />
+              <Bar
+                dataKey="expenses"
+                name="Troškovi"
+                fill="#f43f5e"
                 radius={[4, 4, 0, 0]}
               />
             </BarChart>

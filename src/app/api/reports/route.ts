@@ -152,6 +152,48 @@ export async function GET(request: Request) {
       }
     });
 
+    // Get all expenses for the period
+    const expenses = await prisma.expense.findMany({
+      where: {
+        company_id: companyId,
+        datum: {
+          gte: startDate,
+          lte: endDate,
+        },
+      },
+      select: {
+        id: true,
+        datum: true,
+        ukupno: true,
+        kategorija: true,
+      },
+    });
+
+    // Calculate total expenses
+    const totalExpenses = expenses.reduce((sum, exp) => sum + Number(exp.ukupno || 0), 0);
+
+    // Calculate net profit (total paid - total expenses)
+    const netProfit = summary.totalPaid - totalExpenses;
+
+    // Calculate expenses by month
+    const expensesByMonth = monthNames.map((name, idx) => {
+      const monthStart = new Date(year, idx, 1);
+      const monthEnd = new Date(year, idx + 1, 0, 23, 59, 59);
+
+      const monthExpenses = expenses.filter((exp) => {
+        const date = new Date(exp.datum);
+        return date >= monthStart && date <= monthEnd;
+      });
+
+      return monthExpenses.reduce((sum, exp) => sum + Number(exp.ukupno || 0), 0);
+    });
+
+    // Update byMonth to include expenses
+    const byMonthWithExpenses = byMonth.map((month, idx) => ({
+      ...month,
+      expenses: expensesByMonth[idx],
+    }));
+
     // Calculate top 5 clients
     const clientTotals = new Map<string, { name: string; total: number; count: number }>();
 
@@ -176,8 +218,12 @@ export async function GET(request: Request) {
       .slice(0, 5);
 
     return NextResponse.json({
-      summary,
-      byMonth,
+      summary: {
+        ...summary,
+        totalExpenses,
+        netProfit,
+      },
+      byMonth: byMonthWithExpenses,
       byStatus,
       topClients,
     });

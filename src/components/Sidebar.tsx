@@ -12,7 +12,7 @@ import {
   Kanban, FileSignature, Store, Package, UsersRound, Clock,
   Factory, ShieldCheck, UtensilsCrossed, ChefHat, BedDouble,
   Sparkles, Settings, LogOut, ShoppingCart, BadgeCheck, CheckSquare,
-  Menu, X, BarChart2
+  Menu, X, BarChart2, Receipt
 } from 'lucide-react';
 
 // Icon mapping
@@ -39,6 +39,7 @@ const iconMap: Record<string, React.ElementType> = {
   BadgeCheck,
   CheckSquare,
   BarChart2,
+  Receipt,
 };
 
 interface SidebarProps {
