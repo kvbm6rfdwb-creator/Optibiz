@@ -21,7 +21,8 @@ import {
   User,
   Tag,
   Users,
-  Loader2
+  Loader2,
+  ExternalLink
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -475,10 +476,11 @@ function ClientDetails({ client }: { client: Client }) {
 }
 
 // Main Client Page Component
-import { useSearchParams } from 'next/navigation';
+import { useSearchParams, useRouter } from 'next/navigation';
 
 export default function ClientsPage() {
   const searchParams = useSearchParams();
+  const router = useRouter();
   const { clients, addClient, updateClient, deleteClient, searchClients, getClientStats, fetchClients, isLoading: storeIsLoading, error: storeError } = useClientStore();
   const pagination = useClientStore((state) => state.pagination);
   const [searchQuery, setSearchQuery] = useState('');
@@ -702,6 +704,13 @@ export default function ClientsPage() {
                   </div>
                   
                   <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => router.push(`/clients/${client.id}`)}
+                      className="p-2 text-slate-400 hover:text-cyan-600 hover:bg-cyan-50 rounded-lg"
+                      title="Prikaži profil"
+                    >
+                      <ExternalLink size={18} />
+                    </button>
                     <button
                       onClick={() => toggleExpand(client.id)}
                       className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg"

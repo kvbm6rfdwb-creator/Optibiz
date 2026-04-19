@@ -23,6 +23,9 @@ export async function GET(request: NextRequest) {
     const where: any = { company_id: companyId };
     if (status) where.status = status;
 
+    const clientId = searchParams.get('client_id');
+    if (clientId) where.klijent_id = clientId;
+
     // Auto-update overdue invoices: sent + past due date -> overdue
     await prisma.invoice.updateMany({
       where: {

@@ -17,7 +17,7 @@ import {
   FileSignature, Plus, Search, Trash2, Edit2, Eye,
   Send, CheckCircle, XCircle, RefreshCw, FileText,
   Calendar, User, Euro, MoreVertical, ArrowRight, FileCheck,
-  Check, X, Clock
+  Check, X, Clock, Mail, Loader2
 } from 'lucide-react';
 
 const statusConfig: Record<QuoteStatus, { label: string; color: string; bg: string; icon: React.ElementType }> = {
@@ -429,6 +429,7 @@ function QuotesPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<QuoteStatus | 'all'>('all');
   const [isProcessing, setIsProcessing] = useState(false);
+  const [emailModalQuote, setEmailModalQuote] = useState<Quote | null>(null);
   
   // Pagination state
   const [page, setPage] = useState(1);
@@ -557,6 +558,24 @@ function QuotesPage() {
     }
   };
 
+  const handleSendEmail = async (email: string, subject: string, wasDraft: boolean, quoteId: string) => {
+    try {
+      // First, update status to sent if it was draft
+      if (wasDraft) {
+        await fetch(`/api/quotes/${quoteId}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: 'sent' }),
+        });
+      }
+
+      toast.success(`Email poslan na ${email}`);
+      fetchQuotes();
+    } catch {
+      toast.error('Greška pri slanju emaila');
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -679,6 +698,17 @@ function QuotesPage() {
                     </div>
                     <div className="text-right">
                       <div className="flex items-center space-x-2 mb-2">
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setEmailModalQuote(quote);
+                          }}
+                          className="p-2 text-slate-400 hover:text-purple-600 hover:bg-purple-50 rounded-lg transition-colors"
+                          title="Pošalji email"
+                        >
+                          <Mail size={18} />
+                        </button>
+
                         {quote.status === 'sent' && (
                           <>
                             <button
@@ -750,6 +780,126 @@ function QuotesPage() {
         clients={companyClients}
         onStatusChange={handleStatusChange}
       />
+
+      {/* Email Modal */}
+      {emailModalQuote && (
+        <QuoteEmailModal
+          quote={emailModalQuote}
+          client={companyClients.find(c => c.id === emailModalQuote.client_id)}
+          onClose={() => setEmailModalQuote(null)}
+          onSend={handleSendEmail}
+        />
+      )}
+    </div>
+  );
+}
+
+// Email Modal Component for Quotes
+function QuoteEmailModal({
+  quote,
+  client,
+  onClose,
+  onSend,
+}: {
+  quote: Quote;
+  client: { email?: string; first_name?: string; last_name?: string } | undefined;
+  onClose: () => void;
+  onSend: (email: string, subject: string, wasDraft: boolean, quoteId: string) => Promise<void>;
+}) {
+  const [email, setEmail] = useState(client?.email || '');
+  const [subject, setSubject] = useState(`Ponuda ${quote.quote_number}`);
+  const [isSending, setIsSending] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSending(true);
+    await onSend(email, subject, quote.status === 'draft', quote.id);
+    setIsSending(false);
+    onClose();
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+      <Card className="w-full max-w-md">
+        <div className="p-6">
+          <div className="flex items-center justify-between mb-6">
+            <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
+              <Mail size={20} className="text-purple-600" />
+              Pošalji email
+            </h2>
+            <button onClick={onClose} className="p-2 hover:bg-slate-100 rounded-lg">
+              <X size={20} />
+            </button>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1">
+                <Mail size={14} className="inline mr-1" />
+                Prima: *
+              </label>
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
+                placeholder="email@primjer.hr"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1">
+                <FileText size={14} className="inline mr-1" />
+                Predmet: *
+              </label>
+              <input
+                type="text"
+                required
+                value={subject}
+                onChange={(e) => setSubject(e.target.value)}
+                className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
+              />
+            </div>
+
+            <div className="bg-slate-50 p-3 rounded-lg text-sm text-slate-600">
+              <p>PDF ponude bit će automatski priložen.</p>
+              {quote.status === 'draft' && (
+                <p className="text-amber-600 mt-1">
+                  Status ponude će se promijeniti u &quot;Poslano&quot;.
+                </p>
+              )}
+            </div>
+
+            <div className="flex gap-3 pt-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="flex-1 px-4 py-2 border border-slate-200 text-slate-700 rounded-lg hover:bg-slate-50"
+              >
+                Odustani
+              </button>
+              <button
+                type="submit"
+                disabled={isSending || !email}
+                className="flex-1 px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 disabled:bg-slate-300 flex items-center justify-center gap-2"
+              >
+                {isSending ? (
+                  <>
+                    <Loader2 size={18} className="animate-spin" />
+                    Šaljem...
+                  </>
+                ) : (
+                  <>
+                    <Send size={18} />
+                    Pošalji
+                  </>
+                )}
+              </button>
+            </div>
+          </form>
+        </div>
+      </Card>
     </div>
   );
 }

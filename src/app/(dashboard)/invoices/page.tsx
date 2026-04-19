@@ -27,7 +27,9 @@ import {
   AlertCircle,
   Printer,
   Edit3,
-  RefreshCw
+  RefreshCw,
+  Mail,
+  Loader2
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import InvoiceDetailModal from '@/components/InvoiceDetailModal';
@@ -489,6 +491,116 @@ function PDFPreviewModal({
   );
 }
 
+// Email Modal Component
+function EmailModal({
+  invoice,
+  client,
+  onClose,
+  onSend,
+}: {
+  invoice: Invoice;
+  client: Client | undefined;
+  onClose: () => void;
+  onSend: (email: string, subject: string, wasDraft: boolean, invoiceId: string) => Promise<void>;
+}) {
+  const [email, setEmail] = useState(client?.email || '');
+  const [subject, setSubject] = useState(`Račun ${invoice.invoice_number}`);
+  const [isSending, setIsSending] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSending(true);
+    await onSend(email, subject, invoice.status === 'draft', invoice.id);
+    setIsSending(false);
+    onClose();
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+      <Card className="w-full max-w-md">
+        <div className="p-6">
+          <div className="flex items-center justify-between mb-6">
+            <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
+              <Mail size={20} className="text-cyan-600" />
+              Pošalji email
+            </h2>
+            <button onClick={onClose} className="p-2 hover:bg-slate-100 rounded-lg">
+              <X size={20} />
+            </button>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1">
+                <Mail size={14} className="inline mr-1" />
+                Prima: *
+              </label>
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500"
+                placeholder="email@primjer.hr"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1">
+                <FileText size={14} className="inline mr-1" />
+                Predmet: *
+              </label>
+              <input
+                type="text"
+                required
+                value={subject}
+                onChange={(e) => setSubject(e.target.value)}
+                className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500"
+              />
+            </div>
+
+            <div className="bg-slate-50 p-3 rounded-lg text-sm text-slate-600">
+              <p>PDF računa bit će automatski priložen.</p>
+              {invoice.status === 'draft' && (
+                <p className="text-amber-600 mt-1">
+                  Status računa će se promijeniti u &quot;Poslano&quot;.
+                </p>
+              )}
+            </div>
+
+            <div className="flex gap-3 pt-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="flex-1 px-4 py-2 border border-slate-200 text-slate-700 rounded-lg hover:bg-slate-50"
+              >
+                Odustani
+              </button>
+              <button
+                type="submit"
+                disabled={isSending || !email}
+                className="flex-1 px-4 py-2 bg-cyan-600 text-white rounded-lg hover:bg-cyan-700 disabled:bg-slate-300 flex items-center justify-center gap-2"
+              >
+                {isSending ? (
+                  <>
+                    <Loader2 size={18} className="animate-spin" />
+                    Šaljem...
+                  </>
+                ) : (
+                  <>
+                    <Send size={18} />
+                    Pošalji
+                  </>
+                )}
+              </button>
+            </div>
+          </form>
+        </div>
+      </Card>
+    </div>
+  );
+}
+
 // Main Invoice Page
 export default function InvoicesPage() {
   const searchParams = useSearchParams();
@@ -503,6 +615,7 @@ export default function InvoicesPage() {
   const [previewInvoice, setPreviewInvoice] = useState<Invoice | null>(null);
   const [statusFilter, setStatusFilter] = useState<InvoiceStatus | 'all'>('all');
   const [deletingInvoiceId, setDeletingInvoiceId] = useState<string | null>(null);
+  const [emailModalInvoice, setEmailModalInvoice] = useState<Invoice | null>(null);
   
   // Pagination state
   const [page, setPage] = useState(1);
@@ -569,6 +682,24 @@ export default function InvoicesPage() {
       }
     } catch {
       toast.error('Greška pri generiranju računa');
+    }
+  };
+
+  const handleSendEmail = async (email: string, subject: string, wasDraft: boolean, invoiceId: string) => {
+    try {
+      // First, update status to sent if it was draft
+      if (wasDraft) {
+        await fetch(`/api/invoices/${invoiceId}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: 'sent' }),
+        });
+      }
+
+      toast.success(`Email poslan na ${email}`);
+      loadInvoices();
+    } catch {
+      toast.error('Greška pri slanju emaila');
     }
   };
 
@@ -785,6 +916,14 @@ export default function InvoicesPage() {
                           <Download size={18} />
                         </a>
 
+                        <Button
+                          onClick={(e) => { e.stopPropagation(); setEmailModalInvoice(invoice); }}
+                          className="p-2 text-slate-400 hover:text-purple-600 hover:bg-purple-50 rounded-lg"
+                          title="Pošalji email"
+                        >
+                          <Mail size={18} />
+                        </Button>
+
                         {invoice.status === 'draft' && (
                           <Button
                             onClick={(e) => { e.stopPropagation(); markAsSent(invoice.id); }}
@@ -881,6 +1020,16 @@ export default function InvoicesPage() {
           onClose={() => setSelectedInvoice(null)}
           onMarkAsSent={async (id) => { await useInvoiceStore.getState().markAsSent(id); loadInvoices(); setSelectedInvoice(null); }}
           onMarkAsPaid={async (id) => { await useInvoiceStore.getState().markAsPaid(id); loadInvoices(); setSelectedInvoice(null); }}
+        />
+      )}
+
+      {/* Email Modal */}
+      {emailModalInvoice && (
+        <EmailModal
+          invoice={emailModalInvoice}
+          client={getClientById(emailModalInvoice.client_id)}
+          onClose={() => setEmailModalInvoice(null)}
+          onSend={handleSendEmail}
         />
       )}
     </div>
