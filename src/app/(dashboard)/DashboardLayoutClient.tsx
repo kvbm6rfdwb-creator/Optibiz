@@ -3,12 +3,15 @@
 
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useRouter } from 'next/navigation';
 import Sidebar from '@/components/Sidebar';
 import Topbar from '@/components/Topbar';
 import { MagicAIBar } from '@/components/MagicAIBar';
+import { WelcomeModal } from '@/components/WelcomeModal';
+import { OnboardingChecklist } from '@/components/OnboardingChecklist';
+import { useOnboarding } from '@/hooks/useOnboarding';
 
 interface DashboardLayoutClientProps {
   children: React.ReactNode;
@@ -23,6 +26,8 @@ export default function DashboardLayoutClient({
 }: DashboardLayoutClientProps) {
   const { isFeatureEnabled, setAuth, setOnboarded, user, company, isOnboarded } = useAuthStore();
   const router = useRouter();
+  const onboarding = useOnboarding();
+  const [showChecklist, setShowChecklist] = useState(true);
 
   // Sync session data with auth store on mount
   useEffect(() => {
@@ -110,6 +115,23 @@ export default function DashboardLayoutClient({
       <div className="hidden md:block">
         <MagicAIBar />
       </div>
+
+      {/* Welcome Modal */}
+      {!onboarding.loading && !onboarding.hasSeenWelcome && (
+        <WelcomeModal
+          userName={sessionUser?.name || ''}
+          onComplete={onboarding.markWelcomeSeen}
+        />
+      )}
+
+      {/* Onboarding Checklist */}
+      {!onboarding.loading && showChecklist && (
+        <OnboardingChecklist
+          currentStep={onboarding.onboardingStep}
+          onDismiss={() => setShowChecklist(false)}
+          onStepUpdate={onboarding.setStep}
+        />
+      )}
     </div>
   );
 }

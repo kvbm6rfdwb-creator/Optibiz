@@ -39,6 +39,8 @@ import { EmptyState } from '@/components/EmptyState';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { toast } from '@/components/Toaster';
 import Pagination from '@/components/Pagination';
+import { ContextualTooltip } from '@/components/ContextualTooltip';
+import { useOnboarding } from '@/hooks/useOnboarding';
 
 // Status badge component
 function StatusBadge({ status }: { status: InvoiceStatus }) {
@@ -617,6 +619,9 @@ export default function InvoicesPage() {
   const [deletingInvoiceId, setDeletingInvoiceId] = useState<string | null>(null);
   const [emailModalInvoice, setEmailModalInvoice] = useState<Invoice | null>(null);
   
+  // Onboarding hook
+  const onboarding = useOnboarding();
+  
   // Pagination state
   const [page, setPage] = useState(1);
   const LIMIT = 20;
@@ -910,9 +915,9 @@ export default function InvoicesPage() {
           ) : (
             <EmptyState
               icon={FileText}
-              title="Nema računa"
-              message="Kreirajte prvi račun da biste započeli"
-              actionLabel="Kreiraj prvi račun"
+              title="Još nema računa"
+              message="Kreirajte prvi račun i pošaljite ga klijentu u manje od 2 minute."
+              actionLabel="Kreiraj račun"
               onAction={() => setIsAddModalOpen(true)}
             />
           )
@@ -926,7 +931,14 @@ export default function InvoicesPage() {
                     <div className="flex-1">
                       <div className="flex items-center gap-3 flex-wrap">
                         <h3 className="font-semibold text-slate-900">{invoice.invoice_number}</h3>
-                        <StatusBadge status={invoice.status} />
+                        <ContextualTooltip
+                          id="invoice-status-tooltip"
+                          content="Kliknite na status da biste ga promijenili"
+                          hasSeen={onboarding.hasSeenTooltip('invoice-status')}
+                          onSeen={() => onboarding.markTooltipSeen('invoice-status')}
+                        >
+                          <StatusBadge status={invoice.status} />
+                        </ContextualTooltip>
                         {(invoice as any).is_recurring && (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-purple-100 text-purple-700">
                             <RefreshCw size={12} />

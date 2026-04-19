@@ -657,9 +657,9 @@ export default function ClientsPage() {
           ) : (
             <EmptyState
               icon={Users}
-              title="Nema klijenata"
-              message="Dodajte prvog klijenta da biste započeli"
-              actionLabel="Dodaj prvog klijenta"
+              title="Još nema klijenata"
+              message="Dodajte prvog klijenta kako biste mogli kreirati račune i ponude."
+              actionLabel="Dodaj klijenta"
               onAction={() => setIsAddModalOpen(true)}
             />
           )

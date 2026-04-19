@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { EmptyState } from '@/components/EmptyState';
 import { toast } from '@/components/Toaster';
 import { useAuthStore } from '@/store/useAuthStore';
 import { EXPENSE_CATEGORIES, getCategoryBadgeColor } from '@/lib/expenseCategories';
@@ -360,8 +361,14 @@ export default function ExpensesPage() {
                 </tr>
               ) : expenses.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-8 text-center text-slate-500">
-                    Nema troškova za prikaz
+                  <td colSpan={8} className="px-4 py-12">
+                    <EmptyState
+                      icon={Receipt}
+                      title="Još nema troškova"
+                      message="Pratite troškove tvrtke kako biste imali jasnu sliku dobiti."
+                      actionLabel="Dodaj trošak"
+                      onAction={() => setIsModalOpen(true)}
+                    />
                   </td>
                 </tr>
               ) : (

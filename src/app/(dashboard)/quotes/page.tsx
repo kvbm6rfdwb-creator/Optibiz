@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation';
 import { ModuleRouteGuard } from '@/components/ModuleRouteGuard';
 import { toast } from '@/components/Toaster';
 import { Card } from '@/components/ui/card';
+import { EmptyState } from '@/components/EmptyState';
 import Pagination from '@/components/Pagination';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useQuoteStore, Quote, QuoteItem, QuoteStatus } from '@/store/useQuoteStore';
@@ -17,7 +18,7 @@ import {
   FileSignature, Plus, Search, Trash2, Edit2, Eye,
   Send, CheckCircle, XCircle, RefreshCw, FileText,
   Calendar, User, Euro, MoreVertical, ArrowRight, FileCheck,
-  Check, X, Clock, Mail, Loader2, Download
+  Check, X, Clock, Mail, Loader2, Download, Clipboard
 } from 'lucide-react';
 
 const statusConfig: Record<QuoteStatus, { label: string; color: string; bg: string; icon: React.ElementType }> = {
@@ -698,11 +699,13 @@ function QuotesPage() {
       <Card className="overflow-hidden">
         <div className="divide-y divide-slate-200">
           {filteredQuotes.length === 0 ? (
-            <div className="text-center py-12">
-              <FileSignature className="w-12 h-12 text-slate-300 mx-auto mb-4" />
-              <p className="text-slate-500">Nema ponuda</p>
-              <p className="text-sm text-slate-400 mt-1">Kreirajte prvu ponudu</p>
-            </div>
+            <EmptyState
+              icon={Clipboard}
+              title="Još nema ponuda"
+              message="Pošaljite profesionalnu ponudu klijentu i pratite njezin status."
+              actionLabel="Kreiraj ponudu"
+              onAction={() => setIsModalOpen(true)}
+            />
           ) : (
             filteredQuotes.map((quote) => {
               const StatusIcon = statusConfig[quote.status].icon;

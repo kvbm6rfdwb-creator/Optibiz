@@ -41,15 +41,20 @@ model Session {
 }
 
 model User {
-  id            String    @id @default(cuid())
-  email         String    @unique
-  name          String?
-  password_hash String?
-  emailVerified DateTime? @map("email_verified")
-  image         String?
-  role          String    @default("employee")
-  companyId     String?   @map("company_id")
-  created_at    DateTime  @default(now())
+  id              String    @id @default(cuid())
+  email           String    @unique
+  name            String?
+  password_hash   String?
+  emailVerified   DateTime? @map("email_verified")
+  image           String?
+  role            String    @default("employee")
+  companyId       String?   @map("company_id")
+  created_at      DateTime  @default(now())
+
+  // Onboarding fields
+  hasSeenWelcome  Boolean   @default(false) @map("has_seen_welcome")
+  onboardingStep  Int       @default(0) @map("onboarding_step")
+  tooltipsSeen    String[]  @default([]) @map("tooltips_seen")
 
   accounts      Account[]
   sessions      Session[]
