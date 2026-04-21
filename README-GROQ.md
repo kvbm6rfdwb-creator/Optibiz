@@ -1,4 +1,4 @@
-# Groq AI Integration
+Submit triggered! Input: marko je uplatio 1000€Submit triggered! Input: marko je uplatio 1000€# Groq AI Integration
 
 ## Setup
 
